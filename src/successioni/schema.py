@@ -99,7 +99,8 @@ AIUTI_INTERFACCIA: dict[str, str] = {
 AIUTI["beni.tipo_titolo"] = ("Quadro EO: scegli il tipo di titolo. Con «esente» (3) il valore è esente e nel file va in "
                              "ValoreEsente, non in Valore. I titoli quotati richiedono il codice fiscale dell'emittente.")
 AIUTI["devoluzioni.agevolazioni"] = ("Codice di agevolazione della riga di devoluzione. Prima casa (P, X, Z): solo per i "
-                                     "fabbricati del quadro EC. Riduzioni dell'imposta di successione (L, Q, R, F): vedi il "
+                                     "fabbricati del quadro EC. Riduzioni dell'imposta di successione (L, Q, R, F) ed esenzioni "
+                                     "(A, C, D, E, G, H, M, N; Fascicolo I, Allegato 2 e quadro sinottico delle agevolazioni): vedi il "
                                      "dettaglio e i quadri per ciascun codice.")
 
 
@@ -205,7 +206,8 @@ STRUTTURATI: dict[str, dict] = {
         " Si indica sulla riga del soggetto che chiede il beneficio. P, X, Z: si estende a tutti i beneficiari del bene e "
         "non cambia l'imposta di successione (restano dovute le imposte ipotecaria e catastale in misura fissa, "
         "Fascicolo I p. 57). L, Q, R, F riducono l'imposta di successione (docs/regole/riduzioni_art25.md). "
-        "Gli altri codici (Y, A, C, D, E, G, H, M, N) non sono supportati.",
+        "A, C, D, E, G, H, M, N: esenzioni e imposte in misura fissa del quadro sinottico (docs/regole/agevolazioni.md). "
+        "Per ogni bene una sola tipologia fra A, C, D, E, L, M, N, P, X, Z. Il codice Y non e' supportato.",
         "opzioni": [
             _opz("P", "prima casa",
                  "Casa di abitazione con categoria catastale diversa da A/1, A/8, A/9 (Fascicolo I p. 60); un solo immobile "
@@ -231,6 +233,38 @@ STRUTTURATI: dict[str, dict] = {
             _opz("F", "immobili di impresa artigiana familiare (art. 25 c. 4)",
                  "Solo quadri EC ed EM. Coefficiente 0,4, con soglia di 103.291 euro per riga. Nessuna sezione del quadro EH. "
                  "Una sola riga F per beneficiario. Ammessa solo per alcuni gradi di parentela (annotazione XSD)."),
+            # 11/12/2026: A, C, D, E, G, H, M, N (gestiti da telematico/agevolazioni.py) anche nel menu. Testi: Fascicolo I
+            # Allegato 2 p. 56, quadro sinottico p. 57, p. 58 e seguenti; quadri = agevolazioni.QUADRI_SUPPORTATI.
+            _opz("A", "beni culturali (vincolo anteriore all'apertura della successione)",
+                 "Quadri EB ed EC. Esente dall'imposta di successione; ipotecaria e catastale restano dovute; il bene e' escluso "
+                 "dal totale immobili del quadro EE. Serve l'attestazione del Ministero della Cultura: se la chiede il "
+                 "dichiarante, Sezione IV del quadro EH (numero di protocollo e data); per un altro beneficiario rigo EG11."),
+            _opz("C", "terreni agricoli «compendio unico» in zone montane",
+                 "Solo quadro EB. Esente da imposta di successione, ipotecaria e catastale. Per coltivatori diretti e "
+                 "imprenditori agricoli professionali (art. 5-bis L. 97/1994). Se la chiede il dichiarante si spunta C nella "
+                 "Sezione IV del quadro EH; per un altro beneficiario rigo EG10."),
+            _opz("D", "aziende o rami, quote sociali e azioni",
+                 "Quadri EB, EC, EN ed EO. Esente da imposta di successione, ipotecaria e catastale, a favore del coniuge e dei "
+                 "discendenti (gradi 01, 02, 04, 06, 08) che proseguono l'attivita' o mantengono il controllo per 5 anni "
+                 "(art. 3 c. 4-ter TUS). Dichiarante: Sezione IV del quadro EH; altro beneficiario: rigo EG10."),
+            _opz("E", "terreni agricoli «compendio unico» generale",
+                 "Solo quadro EB. Esente da imposta di successione, ipotecaria e catastale. Per coltivatori diretti e "
+                 "imprenditori agricoli professionali (art. 5-bis D.Lgs. 228/2001). Dichiarante: Sezione IV del quadro EH; "
+                 "altro beneficiario: rigo EG10."),
+            _opz("G", "terreni o aziende agricole a giovani imprenditori agricoli",
+                 "Solo quadro EN in questa versione (su terreni e fabbricati l'annotazione XSD richiede beni aziendali, non "
+                 "supportati). Imposta ipotecaria fissa (EF2), catastale e successione esenti. Beneficiario con meno di 40 "
+                 "anni al decesso; ammessa solo per alcuni gradi di parentela (annotazione XSD)."),
+            _opz("H", "immobili demoliti o dichiarati inagibili (eventi calamitosi)",
+                 "Solo quadro EC. Esente da imposta di successione, ipotecaria e catastale; solo per persone fisiche. "
+                 "La documentazione va allegata al rigo EG8 «Altro» (obbligatorio); l'immobile non conta nelle circoscrizioni "
+                 "(EF15, EF16)."),
+            _opz("M", "fondi rustici in territori montani o immobili in comunita' montane",
+                 "Quadri EB ed EC. Imposta ipotecaria fissa (EF3), catastale esente, imposta di successione DOVUTA (art. 9 "
+                 "DPR 601/1973). Si estende a tutti i beneficiari del bene."),
+            _opz("N", "boschi in terreni montani",
+                 "Solo quadro EB. Esente dall'imposta di successione; ipotecaria e catastale restano dovute (art. 9 c. 5 DPR "
+                 "601/1973). Per ascendenti, discendenti e coniuge: ammessa solo per alcuni gradi di parentela (annotazione XSD)."),
         ],
     },
     "devoluzioni.riduzioni": {

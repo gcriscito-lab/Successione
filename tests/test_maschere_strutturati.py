@@ -19,6 +19,7 @@ from successioni.servizio import Servizio  # noqa: E402
 from successioni.telematico import prima_casa as PC  # noqa: E402
 from successioni.telematico import supplemento as SUP  # noqa: E402
 from successioni.telematico import riduzioni_art25 as RA  # noqa: E402
+from successioni.telematico import agevolazioni as AG  # noqa: E402
 from successioni.telematico.esporta import esporta_xml  # noqa: E402
 from successioni.web import crea_app  # noqa: E402
 from telematico_casi import (ALLEGATI_A10, FIXTURE, aggiungi_fabbricato, caso_prima_casa, contesto)  # noqa: E402
@@ -48,7 +49,16 @@ def test_i_valori_ammessi_della_maschera_sono_quelli_dell_esportazione():
     assert _valori(PREFISSO + "requisito_comune") == list(PC.REQUISITO_COMUNE)
     assert _valori(PREFISSO + "altra_casa") == list(PC.ALTRA_CASA)
     assert list(PC.CODICI) == ["P", "X", "Z"]
-    assert _valori("devoluzioni.agevolazioni") == list(PC.CODICI) + list(RA.CODICI_AGEV)       # + L, Q, R, F (riduzioni art. 25)
+    # P, X, Z + L, Q, R, F (riduzioni art. 25) + A, C, D, E, G, H, M, N (esenzioni, dall'11/12/2026 anche nel menu)
+    assert _valori("devoluzioni.agevolazioni") == list(PC.CODICI) + list(RA.CODICI_AGEV) + list(AG.CODICI)
+
+
+def test_le_agevolazioni_del_menu_indicano_i_quadri_supportati_dall_esportazione():
+    # la prima frase dell'aiuto di A, C, D, E, G, H, M, N nomina esattamente i quadri di agevolazioni.QUADRI_SUPPORTATI
+    for o in S.STRUTTURATI["devoluzioni.agevolazioni"]["opzioni"]:
+        if o["valore"] in AG.CODICI:
+            prima = o["aiuto"].split(". ")[0]
+            assert set(re.findall(r"\bE[A-Z]\b", prima)) == set(AG.QUADRI_SUPPORTATI[o["valore"]]), (o["valore"], prima)
     assert _valori("devoluzioni.riduzioni") == list(RA.CODICI_RID)
 
 

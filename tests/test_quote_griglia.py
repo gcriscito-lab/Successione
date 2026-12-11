@@ -171,3 +171,17 @@ def test_termine_della_pratica_aperta(tmp_path):
     decesso = next(p["data_decesso"] for p in sv.leggi(pid)["dati"]["persone"] if p["ruolo"] == "defunto")
     t = CRU.termine_pratica(sv, pid, oggi=date(2026, 11, 15))["termine"]
     assert t == CRU._termine(decesso, date(2026, 11, 15)) and t["base"] == "decesso"
+
+
+def test_agevolazioni_guidate_con_i_codici_a_n(tmp_path):
+    # 11/12/2026: A, C, D, E, G, H, M, N nel menu; la procedura propone ciascun codice solo nei quadri supportati
+    sv, pid = _servizio(tmp_path)
+    q = {c["valore"]: c["quadri"] for c in sv.agevolazioni_guidate(pid)["codici"]}
+    assert q["N"] == ["EB"] and q["G"] == ["EN"] and q["H"] == ["EC"] and set(q["D"]) == {"EB", "EC", "EN", "EO"}
+    rev = sv.leggi(pid)["revisione"]
+    r = sv.agevolazione_applica(pid, rev, "n", ["b_terr0001"], ["p_anna0001", "p_luca0001"])
+    assert r["applicate"] == 2 and r["cambiate"] == 2
+    sup = sv.leggi(pid)["dati"]["opzioni"]["telematico"]["devoluzioni"]
+    assert sup["d_terranna"]["agevolazioni"] == "N" and sup["d_terrluca"]["agevolazioni"] == "N"
+    with pytest.raises(DatiNonValidi, match="solo nei quadri EB"):
+        sv.agevolazione_applica(pid, rev + 1, "N", ["b_casa0001"], ["p_anna0001"])
