@@ -251,13 +251,24 @@ function aggiornaBottoni() {
   const nDaSist = S.Q ? S.Q.rilievi.length + perIlFile().length : 0;
   $("#bControlla").textContent = nDaSist ? "Controlla (" + nDaSist + ")" : "Controlla";
 }
+/* 11/12/2026: se Claude (MCP) puo' modificare le pratiche, dallo stato di /api/info; il clic apre le Impostazioni alla sezione
+   «Operatività e sicurezza», dove si cambia. */
+function statoClaude() {
+  const c = STUDIO.claude; if (!c) return null;
+  const testo = c.sola_lettura ? "Claude: sola lettura" : "Claude: può modificare";
+  const spiega = c.sola_lettura ? "Claude può leggere pratiche e controlli, ma non modificarli." + (c.motivo ? " Motivo: " + c.motivo + "." : "")
+    : "Claude può modificare le pratiche, generare file e allegare documenti.";
+  return h("button", { class: "claude", type: "button", "data-sola-lettura": String(!!c.sola_lettura), title: spiega + " Clic per cambiarlo nelle Impostazioni.",
+    onclick: async () => { await impApri(); const s = $("#impPreferenze"); if (s && $("#imp").open) s.scrollIntoView({ block: "start" }); } }, testo);
+}
 function renderSb() {
   const sb = $("#sb"); sb.replaceChildren();
   const arch = STUDIO.archivio ? h("span", { class: "arch", title: STUDIO.archivio }, "Archivio: " + STUDIO.archivio.split(/[\\/]/).filter(Boolean).pop()) : null;
-  if (!S.P) { sb.append(...[arch, h("span", {}, "Nessuna pratica aperta")].filter(Boolean)); return; }
+  const claude = statoClaude();
+  if (!S.P) { sb.append(...[arch, claude, h("span", {}, "Nessuna pratica aperta")].filter(Boolean)); return; }
   const n = S.Q.rilievi.length, pf = perIlFile().length;
   const aiControlli = vaiControlli;
-  sb.append(...[arch, h("span", {}, "Revisione " + S.P.revisione),
+  sb.append(...[arch, claude, h("span", {}, "Revisione " + S.P.revisione),
     S.salvata ? h("span", { class: "ok" }, "Salvata alle " + S.salvata) : null,
     nMod() ? h("span", { class: "am" }, nMod() + (nMod() === 1 ? " modifica non salvata" : " modifiche non salvate")) : null,
     n ? h("button", { onclick: aiControlli }, n + (n === 1 ? " rilievo" : " rilievi")) : null,

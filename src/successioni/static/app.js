@@ -51,7 +51,7 @@ function avviaAccenti() {
 }
 if (document.body) avviaAccenti(); else document.addEventListener("DOMContentLoaded", avviaAccenti);
 const S = { schema: null, pratiche: [], P: null, Q: null, sel: "AN", riga: null, tab: "dati", dirty: new Map(), nuove: new Map(), salvata: null, writeBusy: false, gen: 0 };
-const STUDIO = { profilo: {}, archivio: '', ultimoBackup: null };   // profilo dello studio, archivio in uso, ultimo backup
+const STUDIO = { profilo: {}, archivio: '', ultimoBackup: null, claude: null };   // profilo dello studio, archivio in uso, ultimo backup
 const STATI = { vuoto: "da compilare", compilato: "compilato", rilievi: "rilievi", non_supportato: "non supportato", inattivo: "non selezionato",
   calcolato: "calcolato dal programma" };
 /* Quadri che il programma calcola dagli altri (EE, EF, EH): non si selezionano, quindi per il server risultano «inattivi»;
@@ -295,8 +295,10 @@ const quadro = () => S.Q && S.Q.quadri.find(x => x.id === S.sel);
 
 /* ---------- caricamento ---------- */
 // solo la versione (richiesta del 14/11/2026); gli strumenti PDF/A restano nella Diagnosi e nel suggerimento
+// 11/12/2026: anche lo stato di Claude (MCP), mostrato nella barra di stato (renderSb)
 const mostraInfo = i => { const el = $("#info"); el.textContent = "Versione " + i.versione;
-  el.title = "Accesso solo da questo computer. PDF/A: Ghostscript " + (i.pdfa.ghostscript ? "presente" : "assente") + ", veraPDF " + (i.pdfa.veraPDF ? "presente" : "non configurato"); };
+  el.title = "Accesso solo da questo computer. PDF/A: Ghostscript " + (i.pdfa.ghostscript ? "presente" : "assente") + ", veraPDF " + (i.pdfa.veraPDF ? "presente" : "non configurato");
+  STUDIO.claude = i.claude || null; if (!S.P || S.Q) renderSb(); };
 async function init() {
   try {
     const i = await api("/api/info");

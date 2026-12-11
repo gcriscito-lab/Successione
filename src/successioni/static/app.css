@@ -191,6 +191,7 @@ details.altri .gh { margin-top:var(--s-15); }
 .sb .ok { color:var(--ok); } .sb .am { color:var(--am); } .sb .arch { font-weight:600; }
 .sb button { border:0; background:none; padding:0; color:var(--er); font-weight:600; font-size:var(--fs-s); }
 .sb button.am { color:var(--am); }
+.sb button.claude { color:var(--t2); font-weight:500; } .sb button.claude:hover { color:var(--t); text-decoration:underline; }
 
 dialog { border:0; border-radius:var(--r2); padding:0; width:min(640px,94vw); background:var(--solido); color:var(--t); box-shadow:0 0 0 1px var(--sep-f), 0 24px 60px -12px rgba(10,20,18,.4); }
 dialog::backdrop { background:rgba(15,24,22,.4); }
@@ -325,6 +326,7 @@ body.ridimensionando, body.ridimensionando * { cursor:col-resize !important; use
   .ins > .seg { position:static; }
   .sb { position:sticky; bottom:0; z-index:20; flex-wrap:wrap; gap:var(--s-05) var(--s-3); padding:var(--s-1) var(--s-2); }
   .sb > * { min-width:0; overflow-wrap:anywhere; } .sb > :first-child:not(:only-child):not(.arch), .sb > :last-child:not(:only-child) { display:none; }
+  .sb .claude { display:none; }   /* a schermo stretto la barra resta su due righe; lo stato di Claude resta nelle Impostazioni */
   .generali-griglia { grid-template-columns:1fr; }
   .home-corpo { grid-template-columns:minmax(0,1fr); gap:var(--s-6); } .vuoto { padding:var(--s-6) var(--s-4) var(--s-8); }
 }
@@ -414,6 +416,10 @@ tfoot td.fissa-sx, tfoot td.fissa-dx { z-index:3; }
   box-shadow:0 0 0 1px var(--sep-f), 0 10px 28px rgba(20,30,28,.18); padding:var(--s-1); display:flex; flex-direction:column; }
 .menu-op button { display:flex; justify-content:space-between; gap:var(--s-4); border:0; background:none; text-align:left; padding:var(--s-15) var(--s-2); border-radius:var(--r1); }
 .menu-op button:hover, .menu-op button:focus-visible { background:var(--grigio); }
+.menu-op button.separa { margin-top:var(--s-1); border-top:1px solid var(--sep); border-radius:0 0 var(--r1) var(--r1); }
+.menu-op button.pericolo { color:var(--er); }
+.pil.pil-pericolo { background:var(--er-b); border-color:var(--er-b); color:var(--su-er); }
+.pil.pil-pericolo:disabled { opacity:.45; cursor:not-allowed; filter:none; }
 kbd { font-family:var(--f-mono); font-size:var(--fs-s); color:var(--t2); border:1px solid var(--sep-f); border-radius:var(--r0); padding:0 var(--s-1); white-space:nowrap; }
 table.scorciatoie td { white-space:normal; max-width:none; }
 /* pagina iniziale a schermo largo: elenco piu' ampio (report grafica 07/11/2026, punto 11) */

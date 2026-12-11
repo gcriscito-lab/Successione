@@ -119,8 +119,11 @@ async function run(page, url = "http://127.0.0.1:8813/?t=t0k") {
   const primaVoce = await page.evaluate(() => document.activeElement.textContent);
   await page.keyboard.press("ArrowDown");
   assert.notEqual(await page.evaluate(() => document.activeElement.textContent), primaVoce);
-  await page.keyboard.press("End");
+  await page.keyboard.press("End");   // ultima voce: «Elimina la pratica…» (11/12/2026), subito sopra «Elimina la riga selezionata»
+  assert.match(await page.evaluate(() => document.activeElement.textContent), /Elimina la pratica…/);
+  await page.keyboard.press("ArrowUp");
   assert.match(await page.evaluate(() => document.activeElement.textContent), /Elimina la riga selezionata/);
+  await page.keyboard.press("End");
   await page.keyboard.press("ArrowDown");
   assert.equal(await page.evaluate(() => document.activeElement.textContent), primaVoce, "dall'ultima voce si torna alla prima");
   await page.keyboard.press("Escape");

@@ -631,6 +631,36 @@ function duplicaPratica() {
   });
   titolo.select();
 }
+/* Elimina la pratica (11/12/2026, privacy): definitiva, solo da qui (non da Claude). Si conferma riscrivendo il titolo; il server
+   rifiuta se c'e' un invio non concluso e fa prima una copia di sicurezza dell'archivio (eliminazione.py). */
+function eliminaPratica() {
+  if (!S.P) return;
+  if (S.writeBusy) return msg("Salvataggio in corso: attendi prima di eliminare la pratica.", "e");
+  const pid = S.P.pratica_id, titoloPratica = String(S.P.titolo || "").trim();
+  const campo = h("input", { id: "elimTitolo", autocomplete: "off", spellcheck: "false", maxlength: "200" });
+  const d = dialogo("dElimina", "Elimina la pratica", h("div", {},
+    h("p", {}, "Si cancellano dall'archivio i dati della pratica «", h("strong", {}, titoloPratica), "», la cronologia delle modifiche, gli allegati, i file generati e le registrazioni di controlli e invii. Non si può annullare."),
+    h("p", { class: "mut" }, "Prima il programma fa una copia di sicurezza dell'archivio: la pratica resta nelle copie di sicurezza finché non le elimini. Se c'è un invio senza esito registrato, l'eliminazione viene rifiutata."),
+    nMod() ? h("p", { class: "am" }, "Le modifiche non salvate di questa pratica andranno perse.") : null,
+    h("div", { class: "campo" }, h("label", { for: "elimTitolo" }, "Per confermare, scrivi il titolo della pratica"), campo)),
+    "Elimina la pratica", () => {
+      if (campo.value.trim() !== titoloPratica) return "Il titolo scritto non coincide con quello della pratica.";
+      setTimeout(async () => {
+        try {
+          const r = await post("/api/pratiche/" + pid + "/elimina", { conferma: campo.value });
+          try { if (localStorage.getItem('successioni.ultima') === pid) localStorage.removeItem('successioni.ultima'); } catch (_) { /* facoltativo */ }
+          if (S.P && S.P.pratica_id === pid) { S.dirty.clear(); S.nuove.clear(); S.dichDirty.clear(); S.supDirty.clear(); S.fornitoreDirty = {}; await chiudiPraticaAperta(); }
+          else await caricaPratiche();
+          const resto = (r.cartelle_non_rimosse || []).length ? " Cartelle da cancellare a mano: " + r.cartelle_non_rimosse.join("; ") + "." : "";
+          msg("Pratica «" + r.titolo + "» eliminata. " + (r.nota || "") + (r.backup ? " Copia di sicurezza: " + r.backup + "." : "") + resto, resto ? "e" : "o");
+        } catch (e) { msg("Pratica non eliminata: " + e.message, "e"); }
+      }, 0);
+      return null;
+    }, { chiusuraLibera: true });
+  const ok = d.querySelector("button.pil"); ok.classList.add("pil-pericolo"); ok.disabled = true;
+  campo.addEventListener("input", () => { ok.disabled = campo.value.trim() !== titoloPratica; });
+  campo.focus();
+}
 /* Carica visura: il PDF «Risultanze catastali» scaricato da Entratel; si scelgono gli immobili da aggiungere. */
 function caricaVisura(q) {
   if (!S.P) return;
@@ -731,6 +761,7 @@ function menuOperazioni(q) {
   if (q.coll === "beni" || q.coll === "devoluzioni") voci.push(["Agevolazioni guidate…", "", agevolazioniGuidate]);
   voci.push(["Cronologia delle modifiche", "", apriCronologia], ["Duplica la pratica…", "", duplicaPratica]);
   voci.push(["Elimina la riga selezionata", "", () => eliminaRigaSelezionata(q)]);
+  voci.push(["Elimina la pratica…", "", eliminaPratica, "pericolo separa"]);
   const d = h("details", { class: "operazioni" }, h("summary", { class: "gh" }, "Operazioni"));
   const voceMenu = n => { const v = [...d.querySelectorAll(".menu-op button")]; if (v.length) v[(n + v.length) % v.length].focus(); };
   d.addEventListener("toggle", () => { if (d.open && document.activeElement === d.querySelector("summary")) voceMenu(0); });
@@ -743,7 +774,7 @@ function menuOperazioni(q) {
     else if (ev.key === "Tab") d.open = false;
   });
   // il focus torna su «Operazioni» prima del comando: una finestra aperta dal comando lo restituisce li' alla chiusura
-  d.append(h("div", { class: "menu-op", role: "group", "aria-label": "Operazioni del quadro " + q.id }, voci.map(([t, k, f]) => h("button", { type: "button", onclick: () => { d.open = false; d.querySelector("summary").focus(); f(); } },
+  d.append(h("div", { class: "menu-op", role: "group", "aria-label": "Operazioni del quadro " + q.id }, voci.map(([t, k, f, cl]) => h("button", { type: "button", class: cl, onclick: () => { d.open = false; d.querySelector("summary").focus(); f(); } },
     h("span", {}, t), k ? h("kbd", {}, k) : null))));
   return d;
 }
@@ -960,7 +991,7 @@ function presentatoreId() {
 /* Voce 5: modifica di gruppo (beni e devoluzioni). I valori scelti diventano modifiche da salvare sulle righe spuntate: con
    «Salva» si crea una sola revisione, annullabile dalla Cronologia. Nessun campo viene cambiato se non e' spuntato. */
 const CAMPI_GRUPPO = { beni: ["diritto", "quota_defunto", "data_visura"], devoluzioni: ["diritto", "quota"] };
-function dialogo(id, titolo, corpo, conferma, onConferma) {
+function dialogo(id, titolo, corpo, conferma, onConferma, opz = {}) {
   const vecchio = document.getElementById(id); if (vecchio) vecchio.remove();
   const err = h("p", { class: "err e", role: "alert", hidden: true });
   const ok = h("button", { class: "pil", value: "ok", onclick: ev => { ev.preventDefault(); const e = onConferma(); if (e) { err.textContent = e; err.hidden = false; } else d.close(); } }, conferma);
@@ -968,7 +999,7 @@ function dialogo(id, titolo, corpo, conferma, onConferma) {
   // qui applica l'azione principale (i campi che usano Invio per conto loro lo fermano prima con preventDefault)
   // (casella e scelta: Invio non applica, si cambiano con Spazio)
   const invio = ev => { if (ev.key === "Enter" && !ev.defaultPrevented && !ev.isComposing && ev.target.tagName === "INPUT" && !["checkbox", "radio"].includes(ev.target.type)) { ev.preventDefault(); ok.click(); } };
-  const annulla = () => { if (firmaModulo(d) !== iniziale && !confirm("Chiudere senza applicare? I dati inseriti nella finestra andranno persi.")) return; d.close(); };
+  const annulla = () => { if (!opz.chiusuraLibera && firmaModulo(d) !== iniziale && !confirm("Chiudere senza applicare? I dati inseriti nella finestra andranno persi.")) return; d.close(); };
   const d = h("dialog", { id, class: "dlg-op", "aria-labelledby": id + "T" }, h("form", { method: "dialog", onkeydown: invio }, h("h2", { id: id + "T" }, titolo), corpo, err,
     h("div", { class: "wiz-az" }, h("button", { type: "button", class: "gh", value: "annulla", onclick: annulla }, "Annulla"), h("span", { class: "sp" }), ok)));
   d.addEventListener("cancel", ev => { ev.preventDefault(); annulla(); });   // Esc: stessa conferma di «Annulla»

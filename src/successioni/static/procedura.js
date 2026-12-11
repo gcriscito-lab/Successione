@@ -350,9 +350,13 @@ $('#homeNuova').onclick = wizApri;
 $('#homeImporta').onclick = () => $('#fImporta').click();
 $('#bHome').onclick = () => {
   if (S.writeBusy || (nMod() && !confirm('Ci sono modifiche non salvate. Tornare alla pagina iniziale senza salvarle?'))) return;
-  S.gen++; S.P = null; S.Q = null; S.dirty.clear(); S.nuove.clear(); S.dichDirty.clear(); S.supDirty.clear(); S.fornitoreDirty = {};
-  S.sel = 'AN'; S.tab = 'dati'; $('#vista').scrollTop = 0; $('#titolo').textContent = 'Nessuna pratica aperta'; $('#terminePratica').hidden = true; S.griglia = null; render(); caricaPratiche();
+  chiudiPraticaAperta();
 };
+/* Torna alla pagina iniziale senza la pratica (anche dopo averla eliminata: «Elimina la pratica…», quadri.js). */
+function chiudiPraticaAperta() {
+  S.gen++; S.P = null; S.Q = null; S.dirty.clear(); S.nuove.clear(); S.dichDirty.clear(); S.supDirty.clear(); S.fornitoreDirty = {};
+  S.sel = 'AN'; S.tab = 'dati'; $('#vista').scrollTop = 0; $('#titolo').textContent = 'Nessuna pratica aperta'; $('#terminePratica').hidden = true; S.griglia = null; render(); return caricaPratiche();
+}
 // con una finestra aperta (Operazioni, procedura guidata, Calcolatrice, Guida...) Ctrl+S non salva la pratica: la finestra ha i suoi pulsanti
 document.addEventListener("keydown", ev => { if ((ev.ctrlKey || ev.metaKey) && (ev.key === "s" || ev.key === "S")) { ev.preventDefault(); if (document.querySelector("dialog[open]")) return;
   // il campo in cui si sta scrivendo registra il valore all'uscita (change): prima lo si chiude, poi si salva (revisione 14/11/2026, E1)

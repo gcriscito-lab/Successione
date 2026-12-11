@@ -1,5 +1,13 @@
 Novità del programma (le più recenti in alto)
 
+11 dicembre 2026 — eliminare una pratica; si vede se Claude può modificare
+- «Elimina la pratica…» è l'ultima voce del menu «Operazioni» di un quadro con tabella (per esempio Eredi), accanto a «Duplica la
+  pratica…». Per confermare si riscrive il titolo della pratica. Si cancellano dati, cronologia, allegati, file generati e
+  registrazioni di controlli e invii. Prima il programma fa una copia di sicurezza dell'archivio: la pratica resta nelle copie
+  finché non le si elimina. Non si può eliminare una pratica con un invio senza esito registrato. Claude non può eliminare pratiche.
+- Nella barra in basso c'è «Claude: sola lettura» oppure «Claude: può modificare». Passandoci sopra se ne legge il motivo; con un
+  clic si aprono le Impostazioni, dove si cambia (Operatività e sicurezza).
+
 11 dicembre 2026 — tre casi frequenti non bloccano più il file telematico
 Il file si genera anche in questi casi. Ogni caso è stato provato con il controllo ufficiale sul PC, su dati di prova.
 - Terreni con natura diversa da «T»: fabbricato in corso di costruzione (C), lotto edificabile (LE), ente urbano (EU), fabbricato
