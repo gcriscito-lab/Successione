@@ -129,7 +129,7 @@ const URL = 'http://127.0.0.1:8813/?t=t0k';
     await page.evaluate(() => { caricaPratiche(); });                       // promessa non gestita: diventa messaggio
     await page.waitForTimeout(300);
     const testo = await page.evaluate(() => document.querySelector('#msg').textContent);
-    assert.ok(testo.includes('Avvia-pratica-reale.cmd') && !/Failed to fetch/i.test(testo), testo);
+    assert.ok(testo.includes('chiudi e riapri Successioni') && !/Failed to fetch/i.test(testo), testo);
     await page.unroute('**/api/**');
 
     assert.deepEqual(errori, []);

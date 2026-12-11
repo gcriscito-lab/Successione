@@ -437,3 +437,8 @@ document.addEventListener("keydown", ev => {
   }
 });
 window.addEventListener("beforeunload", ev => { if (nMod()) { ev.preventDefault(); ev.returnValue = ""; } });
+/* 11/12/2026: la finestra del programma (scripts/windows) chiede questo prima di chiudersi, con evaluate_js; il beforeunload
+   non scatta quando si chiude la finestra. Sincrona e senza eccezioni in ogni schermata: {modifiche, salvataggio}, oppure null. */
+window.successioniStatoChiusura = () => {
+  try { return { modifiche: nMod(), salvataggio: !!S.writeBusy }; } catch (_) { return null; }
+};

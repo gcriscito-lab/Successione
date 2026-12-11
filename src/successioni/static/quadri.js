@@ -633,13 +633,22 @@ function duplicaPratica() {
 }
 /* Elimina la pratica (11/12/2026, privacy): definitiva, solo da qui (non da Claude). Si conferma riscrivendo il titolo; il server
    rifiuta se c'e' un invio non concluso e fa prima una copia di sicurezza dell'archivio (eliminazione.py). */
-function eliminaPratica() {
+async function eliminaPratica() {
   if (!S.P) return;
   if (S.writeBusy) return msg("Salvataggio in corso: attendi prima di eliminare la pratica.", "e");
   const pid = S.P.pratica_id, titoloPratica = String(S.P.titolo || "").trim();
-  const campo = h("input", { id: "elimTitolo", autocomplete: "off", spellcheck: "false", maxlength: "200" });
+  // 11/12/2026: riepilogo dal server (GET della stessa risorsa): avviso sulle prove di un invio gia' trasmesso e invii senza esito,
+  // che fanno rifiutare l'eliminazione. Se il server non lo offre, la finestra resta quella di prima.
+  let info = null;
+  try { info = await api("/api/pratiche/" + pid + "/elimina"); } catch (_) { /* riepilogo facoltativo */ }
+  if (!S.P || S.P.pratica_id !== pid) return;
+  const bloccata = !!(info && (info.invio_non_concluso || []).length);
+  const campo = h("input", { id: "elimTitolo", autocomplete: "off", spellcheck: "false", maxlength: "200", disabled: bloccata });
   const d = dialogo("dElimina", "Elimina la pratica", h("div", {},
     h("p", {}, "Si cancellano dall'archivio i dati della pratica «", h("strong", {}, titoloPratica), "», la cronologia delle modifiche, gli allegati, i file generati e le registrazioni di controlli e invii. Non si può annullare."),
+    info ? h("p", { class: "mut", id: "elimConteggi" }, (info.allegati === 1 ? "1 allegato" : (info.allegati || 0) + " allegati") + " e " + (info.lavorazioni === 1 ? "1 registrazione" : (info.lavorazioni || 0) + " registrazioni") + " di file, controlli e invii.") : null,
+    info && info.avviso ? h("p", { class: "am forte", id: "elimAvviso" }, info.avviso) : null,
+    bloccata ? h("p", { class: "err e", id: "elimBloccata" }, "Adesso non si può eliminare: c'è un invio senza esito registrato. Registra prima l'esito (protocollo, file .esi o invio non avvenuto) in «File e invio».") : null,
     h("p", { class: "mut" }, "Prima il programma fa una copia di sicurezza dell'archivio: la pratica resta nelle copie di sicurezza finché non le elimini. Se c'è un invio senza esito registrato, l'eliminazione viene rifiutata."),
     nMod() ? h("p", { class: "am" }, "Le modifiche non salvate di questa pratica andranno perse.") : null,
     h("div", { class: "campo" }, h("label", { for: "elimTitolo" }, "Per confermare, scrivi il titolo della pratica"), campo)),
@@ -658,8 +667,8 @@ function eliminaPratica() {
       return null;
     }, { chiusuraLibera: true });
   const ok = d.querySelector("button.pil"); ok.classList.add("pil-pericolo"); ok.disabled = true;
-  campo.addEventListener("input", () => { ok.disabled = campo.value.trim() !== titoloPratica; });
-  campo.focus();
+  campo.addEventListener("input", () => { ok.disabled = bloccata || campo.value.trim() !== titoloPratica; });
+  if (!bloccata) campo.focus();
 }
 /* Carica visura: il PDF «Risultanze catastali» scaricato da Entratel; si scelgono gli immobili da aggiungere. */
 function caricaVisura(q) {
@@ -954,6 +963,16 @@ function propostaCodiceComune(q, r, ins) {
     else box.remove();   // tabelle del componente non configurate: nessuna proposta, il codice si scrive a mano
   }).catch(() => box.remove());
 }
+/* 11/12/2026: un file lasciato fuori da una zona di caricamento farebbe aprire il file al posto del programma (nella finestra del
+   programma non c'e' «Indietro»: si perderebbero interfaccia e modifiche non salvate). Le zone gestiscono prima il proprio drop
+   (preventDefault); restano liberi il campo file nativo e il trascinamento di testo. */
+for (const tipo of ["dragover", "drop"]) document.addEventListener(tipo, ev => {
+  if (ev.defaultPrevented || ![...((ev.dataTransfer || {}).types || [])].includes("Files")) return;
+  if (ev.target && ev.target.closest && ev.target.closest('input[type="file"]')) return;
+  ev.preventDefault();
+  if (tipo === "dragover") ev.dataTransfer.dropEffect = "none";
+  else msg("File non caricato: trascinalo nel riquadro «Aggiungi un documento» (o in quello della ricevuta) oppure usa il pulsante per sceglierlo.", "e");
+});
 /* Proposta 7: trascinamento dei file. Un file lasciato sul riquadro va nel campo file con l'estensione ammessa (o nel primo);
    poi si conferma con il pulsante di sempre: nulla viene caricato da solo. */
 function zonaTrascina(zona) {

@@ -18,8 +18,10 @@ function anteprima(url, titolo) {
   const fr = h("iframe", { src: url, title: titolo, class: "anteprima-doc" });
   const d = h("dialog", { id: "dAnteprima", class: "anteprima", "aria-label": "Anteprima: " + titolo },
     h("div", { class: "anteprima-barra" }, h("h2", {}, titolo), h("span", { class: "sp" }),
-      h("a", { class: "gh", href: url, target: "_blank", rel: "noopener" }, "Apri in una nuova scheda"),
-      pdf ? null : h("button", { type: "button", class: "gh", onclick: () => { try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (_) { window.open(url, "_blank", "noopener"); } } }, "Stampa"),
+      // nella finestra del programma una «nuova scheda» si aprirebbe nel browser di sistema, senza la sessione (11/12/2026)
+      IN_FINESTRA ? null : h("a", { class: "gh", href: url, target: "_blank", rel: "noopener" }, "Apri in una nuova scheda"),
+      pdf ? null : h("button", { type: "button", class: "gh", onclick: () => { try { fr.contentWindow.focus(); fr.contentWindow.print(); }
+        catch (_) { if (IN_FINESTRA) msg("Stampa non riuscita: riprova dopo che il documento è stato caricato.", "e"); else window.open(url, "_blank", "noopener"); } } }, "Stampa"),
       h("button", { type: "button", class: "pil", onclick: () => d.close() }, "Chiudi")),
     fr);
   d.addEventListener("close", () => d.remove());

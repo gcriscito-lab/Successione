@@ -45,6 +45,32 @@ async function run(page, url = "http://127.0.0.1:8813/?t=t0k") {
   await page.waitForFunction(() => !document.querySelector("#dElimina[open]"));
   assert.equal(await page.evaluate(() => S.P && S.P.pratica_id), pid);
 
+  // riepilogo dal server (GET .../elimina, simulato): avviso sulle prove d'invio e blocco con un invio senza esito
+  const apriElimina = async () => {
+    await page.click("details.operazioni > summary");
+    await page.locator("details.operazioni .menu-op button", { hasText: "Elimina la pratica…" }).click();
+    await page.waitForSelector("#dElimina[open]");
+  };
+  const simula = risposta => page.route("**/api/pratiche/*/elimina", r => r.request().method() === "GET"
+    ? r.fulfill({ json: { pratica_id: pid, titolo, allegati: 2, lavorazioni: 1, prove_di_invio: {}, avviso: null, invio_non_concluso: [], ...risposta } }) : r.continue());
+  await simula({ avviso: "Questa pratica risulta trasmessa: si cancellano anche ricevute e protocollo.", invio_non_concluso: ["job_x"] });
+  await apriElimina();
+  assert.match(await page.textContent("#elimAvviso"), /risulta trasmessa/);
+  assert.match(await page.textContent("#elimBloccata"), /invio senza esito/);
+  assert.match(await page.textContent("#elimConteggi"), /2 allegati e 1 registrazione/);
+  assert.equal(await page.locator("#elimTitolo").isDisabled(), true);
+  assert.equal(await ok.isDisabled(), true);
+  await page.locator("#dElimina button", { hasText: "Annulla" }).click();
+  await page.unroute("**/api/pratiche/*/elimina");
+  await simula({ avviso: "Avviso di prova." });
+  await apriElimina();
+  assert.equal(await page.locator("#elimBloccata").count(), 0);
+  await page.fill("#elimTitolo", titolo);
+  assert.equal(await ok.isDisabled(), false, "con il solo avviso si puo' confermare");
+  await page.locator("#dElimina button", { hasText: "Annulla" }).click();
+  await page.unroute("**/api/pratiche/*/elimina");
+  await page.waitForFunction(() => !document.querySelector("#dElimina[open]"));
+
   await page.click("details.operazioni > summary");
   await page.locator("details.operazioni .menu-op button", { hasText: "Elimina la pratica…" }).click();
   await page.waitForSelector("#dElimina[open]");

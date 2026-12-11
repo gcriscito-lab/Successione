@@ -52,6 +52,9 @@ function avviaAccenti() {
 if (document.body) avviaAccenti(); else document.addEventListener("DOMContentLoaded", avviaAccenti);
 const S = { schema: null, pratiche: [], P: null, Q: null, sel: "AN", riga: null, tab: "dati", dirty: new Map(), nuove: new Map(), salvata: null, writeBusy: false, gen: 0 };
 const STUDIO = { profilo: {}, archivio: '', ultimoBackup: null, claude: null };   // profilo dello studio, archivio in uso, ultimo backup
+/* 11/12/2026: interfaccia aperta nella finestra del programma (WebView2, scripts/windows) invece che in una scheda del browser.
+   window.chrome.webview esiste sempre in WebView2 e mai in Edge o Chrome normali. Nella finestra non ci sono schede ne' «Indietro». */
+const IN_FINESTRA = !!(window.chrome && window.chrome.webview);
 const STATI = { vuoto: "da compilare", compilato: "compilato", rilievi: "rilievi", non_supportato: "non supportato", inattivo: "non selezionato",
   calcolato: "calcolato dal programma" };
 /* Quadri che il programma calcola dagli altri (EE, EF, EH): non si selezionano, quindi per il server risultano «inattivi»;
@@ -124,7 +127,7 @@ window.addEventListener('resize', () => applicaAspetto($('#imp').open && IMP.asp
 
 /* Server spento o irraggiungibile: fetch rifiuta con un TypeError in inglese («Failed to fetch»). Si mostra un messaggio italiano
    che dice cosa fare (revisione 2, punto 5). */
-const MSG_RETE = "Il programma non risponde: è stata chiusa la finestra del server? Riavvia con Avvia-pratica-reale.cmd";
+const MSG_RETE = "Il programma non risponde: chiudi e riapri Successioni.";   // 11/12/2026: vale anche nella finestra del programma
 async function rete(url, opt) {
   try { return await fetch(url, opt); }
   catch (e) { if (e && e.name === "AbortError") throw e; throw Object.assign(new Error(MSG_RETE), { rete: true, causa: e }); }
@@ -132,7 +135,7 @@ async function rete(url, opt) {
 async function api(url, opt) {
   const r = await rete(url, opt);
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw Object.assign(new Error(j.messaggio || j.codice || (r.status === 401 ? "Sessione scaduta: riapri il programma con Avvia-pratica-reale.cmd" : r.statusText || ("errore " + r.status))), { dati: j, stato: r.status });
+  if (!r.ok) throw Object.assign(new Error(j.messaggio || j.codice || (r.status === 401 ? "Sessione scaduta: chiudi e riapri Successioni" : r.statusText || ("errore " + r.status))), { dati: j, stato: r.status });
   return j;
 }
 /* Azioni che non mostrano da sole l'errore (apertura pratica, Controlla, allegati, cronologia...): un rifiuto non gestito
