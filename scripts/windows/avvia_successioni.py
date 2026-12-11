@@ -217,6 +217,14 @@ def avvia_gui(porta: int | None, apri_browser: bool) -> int:
     from successioni.web import crea_app
     token = secrets.token_urlsafe(24)
     app = crea_app(token=token, porta=porta)
+    # 11/12/2026: copia di sicurezza all'avvio, al massimo una ogni 20 ore (oltre a quelle prima di generare un file), in un
+    # thread a parte: l'interfaccia non aspetta e un errore non blocca il lavoro (l'esito resta nel log)
+    def _copia_avvio():
+        from successioni import backup_archivio as BK
+        from successioni.archivio import Archivio
+        esito = BK.automatico_se_serve(Archivio(base), "avvio", eta_minima_s=20 * 3600)
+        print("Copia di sicurezza all'avvio: " + (esito.get("nome") or esito.get("motivo") or esito.get("errore") or "-"))
+    threading.Thread(target=_copia_avvio, daemon=True).start()
     url = f"http://127.0.0.1:{porta}/?t={token}"
     sess = base / NOME_SESSIONE
     scrivi_sessione(sess, {"porta": porta, "token": token, "pid": os.getpid(), "avviata": time.strftime("%Y-%m-%dT%H:%M:%S")})

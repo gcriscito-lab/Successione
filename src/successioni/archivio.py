@@ -14,6 +14,21 @@ from contextlib import contextmanager
 from pathlib import Path
 
 SCHEMA_VERSIONE = 1
+
+#: Migrazioni dell'archivio (11/12/2026): chiave = versione di partenza, valore = funzione(c) che porta lo schema e i dati
+#: (anche il JSON delle pratiche in ``pratiche.dati`` e ``revisioni.dati``) alla versione successiva, dentro la transazione
+#: aperta da ``Archivio._aggiorna_schema``. Prima si fa una copia di sicurezza; un errore annulla tutto. Quando cambia il
+#: formato dei dati: aumentare SCHEMA_VERSIONE e aggiungere qui il passo (con una prova in tests/test_migrazioni.py).
+MIGRAZIONI: dict = {}
+
+
+def versione_db(percorso: Path | str) -> int:
+    """Versione dello schema (PRAGMA user_version) di un file di archivio, letta senza modificarlo."""
+    c = sqlite3.connect(Path(percorso).resolve().as_uri() + "?mode=ro&immutable=1", uri=True)
+    try:
+        return c.execute("PRAGMA user_version").fetchone()[0]
+    finally:
+        c.close()
 NOME_CONFIGURAZIONE = "configurazione.json"
 
 DDL = """
@@ -127,6 +142,35 @@ class Archivio:
             v = c.execute("PRAGMA user_version").fetchone()[0]
             if v > SCHEMA_VERSIONE:
                 raise RuntimeError(f"archivio creato da una versione piu' recente (schema {v})")
+        finally:
+            c.close()
+        if v < SCHEMA_VERSIONE:
+            self._aggiorna_schema(v)
+
+    def _aggiorna_schema(self, v_iniziale: int) -> None:
+        """Porta un archivio di una versione precedente a SCHEMA_VERSIONE con i passi di MIGRAZIONI. Prima una copia di
+        sicurezza (``backup_archivio.crea``, verificata alla versione di partenza); poi tutti i passi in una sola transazione
+        IMMEDIATE, rileggendo la versione sotto il lock (GUI e MCP possono aprire l'archivio insieme). Un errore annulla tutto:
+        l'archivio resta alla versione di partenza e il messaggio indica la copia."""
+        from . import backup_archivio as BK
+        copia = BK.crea(self, f"prima-migrazione-{v_iniziale}-{SCHEMA_VERSIONE}", versione=v_iniziale)
+        c = self._apri()
+        try:
+            c.execute("BEGIN IMMEDIATE")
+            try:
+                v = c.execute("PRAGMA user_version").fetchone()[0]
+                while v < SCHEMA_VERSIONE:
+                    passo = MIGRAZIONI.get(v)
+                    if passo is None:
+                        raise RuntimeError(f"manca il passo di aggiornamento dallo schema {v}")
+                    passo(c)
+                    v += 1
+                    c.execute(f"PRAGMA user_version={v}")
+            except BaseException as e:
+                c.execute("ROLLBACK")
+                raise RuntimeError(f"aggiornamento dell'archivio non riuscito ({e}): archivio non modificato, copia di "
+                                   f"sicurezza in {copia['percorso']}") from e
+            c.execute("COMMIT")
         finally:
             c.close()
 
@@ -313,7 +357,10 @@ class Archivio:
             raise RipristinoNonAmmesso('la destinazione contiene altri file o cartelle: usare una cartella dati nuova',
                                        voci=estranei)
         try:
-            verifica_copia(sorg, SCHEMA_VERSIONE)
+            v_sorg = versione_db(sorg / "archivio.sqlite3")   # 11/12/2026: anche copie di versioni precedenti
+            if v_sorg > SCHEMA_VERSIONE:
+                raise ValueError(f"la copia e' di una versione piu' recente del programma (schema {v_sorg})")
+            verifica_copia(sorg, v_sorg)
             base = self.base.resolve()
             # Tutti i target della preparazione e degli spostamenti sono figli del
             # medesimo parent esplicitamente risolto (anche su Windows).
@@ -328,7 +375,7 @@ class Archivio:
                 for cart in ('allegati', 'elaborati'):
                     if (sorg / cart).exists():
                         shutil.copytree(sorg / cart, stage / cart)
-                verifica_copia(stage, SCHEMA_VERSIONE)
+                verifica_copia(stage, v_sorg)
                 if not self.e_vuoto():
                     raise RipristinoNonAmmesso('la destinazione e’ stata popolata durante la preparazione')
                 if self._estranei():
@@ -354,6 +401,9 @@ class Archivio:
                     raise
         except (OSError, ValueError, sqlite3.Error) as e:
             raise RipristinoNonAmmesso(f'backup non ripristinato: {e}') from e
+        if v_sorg < SCHEMA_VERSIONE:          # copia di una versione precedente: si aggiorna subito, con le stesse garanzie
+            self._aggiorna_schema(v_sorg)
+            esito['aggiornato_da_schema'] = v_sorg
         return esito
 
     #: voci create da sole dal programma, ammesse nella destinazione di un ripristino: ``allegati``/``elaborati`` e

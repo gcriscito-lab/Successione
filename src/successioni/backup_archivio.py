@@ -44,7 +44,7 @@ def elenco(arch: Archivio) -> list[dict]:
     return out
 
 
-def crea(arch: Archivio, motivo: str = "manuale", *, automatico: bool = False) -> dict:
+def crea(arch: Archivio, motivo: str = "manuale", *, automatico: bool = False, versione: int | None = None) -> dict:
     """Crea e verifica una copia. ``DatiNonValidi`` se non riesce (la copia parziale viene rimossa)."""
     etichetta = ("auto-" if automatico else "") + "".join(c for c in motivo if c.isalnum() or c in "-_")[:30]
     nome = datetime.now().strftime("%Y%m%d-%H%M%S") + "-" + (etichetta or "manuale")
@@ -53,7 +53,7 @@ def crea(arch: Archivio, motivo: str = "manuale", *, automatico: bool = False) -
         raise DatiNonValidi("backup gia' esistente con lo stesso nome: riprova fra un secondo", percorso=str(dest))
     try:
         arch.backup(dest)
-        verifica_copia(dest, SCHEMA_VERSIONE)
+        verifica_copia(dest, SCHEMA_VERSIONE if versione is None else versione)   # versione: copia prima di una migrazione
     except Exception as e:
         shutil.rmtree(dest, ignore_errors=True)
         raise DatiNonValidi(f"backup non riuscito: {e}", percorso=str(dest)) from None
@@ -68,13 +68,14 @@ def _pota(arch: Archivio) -> None:
         shutil.rmtree(vecchio["percorso"], ignore_errors=True)
 
 
-def automatico_se_serve(arch: Archivio, motivo: str) -> dict:
-    """Backup automatico, al massimo uno ogni 30 minuti. Non solleva: l'esito (anche l'errore) si restituisce."""
+def automatico_se_serve(arch: Archivio, motivo: str, eta_minima_s: int | None = None) -> dict:
+    """Backup automatico, al massimo uno ogni 30 minuti (o ogni ``eta_minima_s``, es. una volta al giorno all'avvio). Non
+    solleva: l'esito (anche l'errore) si restituisce."""
     try:
         recenti = [b for b in elenco(arch) if b["automatico"]]
         if recenti:
             ultimo = datetime.fromisoformat(recenti[0]["creato"])
-            if (datetime.now() - ultimo).total_seconds() < ETA_MINIMA_AUTOMATICO_S:
+            if (datetime.now() - ultimo).total_seconds() < (ETA_MINIMA_AUTOMATICO_S if eta_minima_s is None else eta_minima_s):
                 return {"eseguito": False, "motivo": "backup automatico recente", "ultimo": recenti[0]["nome"]}
         return {"eseguito": True, **crea(arch, motivo, automatico=True)}
     except Exception as e:  # il backup non deve bloccare il lavoro, ma l'esito va mostrato
