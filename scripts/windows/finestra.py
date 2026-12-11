@@ -10,7 +10,8 @@ Comportamento della finestra:
   aperta, vista delle devoluzioni) resta fra un avvio e l'altro; i cookie di sessione cambiano comunque a ogni avvio;
 - scarichi di file (XML, PDF, CSV, copie): finestra «Salva con nome» che parte dalla cartella Download;
 - link verso siti esterni (es. servizi telematici dell'Agenzia) nel browser di sistema;
-- conferme della pagina (confirm) con il riquadro del motore (intestazione 127.0.0.1:<porta>): vedi ``_ritocca_motore``;
+- conferme della pagina: finestre <dialog> dell'interfaccia (``conferma()`` in static/app.js, dal 2026-12-11), non i
+  dialoghi del motore; vedi ``_ritocca_motore``;
 - tasto destro (copia, incolla), Ctrl+F, Ctrl+P e zoom attivi come nel browser; strumenti per sviluppatori spenti;
 - chiusura: se l'interfaccia segnala modifiche non salvate o un salvataggio in corso (``window.successioniStatoChiusura()``,
   contratto con static/), chiede conferma prima di chiudere;
@@ -149,11 +150,12 @@ def _ritocca_motore(window) -> None:
     """Impostazioni di WebView2 che pywebview non espone: menu del tasto destro (copia, incolla) e tasti del browser (Ctrl+F,
     Ctrl+P, zoom) attivi; strumenti per sviluppatori spenti.
 
-    I dialoghi della pagina (confirm) restano quelli del motore, con l'intestazione «127.0.0.1:<porta>». Provato il
-    2026-12-11: spegnendo i dialoghi predefiniti per mostrarli con il titolo «Successioni», il gestore ScriptDialogOpening
-    agganciato da Python non veniva chiamato e confirm() risultava ACCETTATO senza che l'utente vedesse nulla. Una conferma
-    accettata da sola e' inaccettabile (es. eliminazioni): i dialoghi predefiniti attendono la risposta e, se chiusi,
-    restituiscono «no». Un titolo migliore va ottenuto con finestre di conferma dentro la pagina (static/), non qui."""
+    I dialoghi predefiniti del motore restano accesi, senza gestore Python. Provato il 2026-12-11: spegnendoli per mostrarli
+    con il titolo «Successioni», il gestore ScriptDialogOpening agganciato da Python non veniva chiamato e confirm()
+    risultava ACCETTATO senza che l'utente vedesse nulla; una conferma accettata da sola e' inaccettabile (es. eliminazioni).
+    Da b1c270f le domande di conferma sono finestre <dialog> della pagina (``conferma()`` in static/app.js), senza
+    l'intestazione «127.0.0.1:<porta>». Del motore resta il beforeunload, che nella finestra non scatta: la chiusura passa
+    da ``window.successioniStatoChiusura()`` e dalla domanda di ``apri`` (``verifica_e_chiudi``)."""
     form = window.native
     if form is None or getattr(form, "webview", None) is None:
         return
