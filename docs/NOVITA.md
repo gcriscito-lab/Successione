@@ -1,5 +1,12 @@
 Novità del programma (le più recenti in alto)
 
+11 dicembre 2026 — pratiche reali senza la finestra nera
+- «Avvia-pratica-reale.cmd» apre Successioni nella sua finestra senza lasciare aperta la console nera: compare un istante e
+  si chiude da sola, come con il collegamento del programma installato. Chiudere la finestra del programma lo termina.
+- Messaggi ed errori finiscono nel file avvio.log della cartella log dell'archivio delle pratiche reali; un errore
+  all'avvio compare anche in un messaggio di Windows.
+- Per l'assistenza «Avvia-pratica-reale.cmd --console» riapre la console come prima.
+
 11 dicembre 2026 — avvisi «Da sistemare» più leggibili
 - Nell'elenco di ciò che manca per generare il file le voci della stessa riga stanno insieme, sotto il nome del bene o del
   soggetto (accorciato se è molto lungo); sotto, un campo per riga, ciascuno con il suo «Vai al dato». Il testo è nero: il

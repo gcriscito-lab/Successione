@@ -30,7 +30,9 @@ dichiarazione resta del professionista, e il programma e' un assistente di compi
 - **Pagamento**: IBAN e codice fiscale del titolare per l'addebito se paghi contestualmente (tempistica 2); altrimenti l'F24 e' da fare a parte (il programma non lo genera).
 
 ## 2. Procedura
-1. Avvia il programma con `Avvia-pratica-reale.cmd`. Si apre l'interfaccia locale.
+1. Avvia il programma con `Avvia-pratica-reale.cmd`. Si apre la finestra del programma, senza console: la finestra nera compare un
+   istante e si chiude da sola. Chiudere la finestra del programma lo termina. Messaggi ed errori finiscono in
+   `%USERPROFILE%\Successioni-reale\log\avvio.log`. Per l'assistenza, `Avvia-pratica-reale.cmd --console` riapre la console come prima.
 2. Crea la pratica con la **procedura guidata**, poi compila i quadri. In alternativa detta i dati a Claude, che li inserisce con gli strumenti MCP:
    **leggi sempre tu il risultato**, campo per campo, contro le visure e i documenti.
 3. Allega i PDF nel quadro **EG**, riquadro «Aggiungi un documento» (conversione e verifica PDF/A: l'esito «conforme» appare solo se veraPDF l'ha verificato).
