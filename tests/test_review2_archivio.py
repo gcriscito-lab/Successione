@@ -60,6 +60,13 @@ def sv(tmp_path):
     return Servizio(Archivio(tmp_path / "dati"))
 
 
+@pytest.fixture
+def sv_scrivibile(sv):
+    """Dal 11/12/2026 Claude parte in sola lettura: per provare le scritture via MCP la scelta va salvata."""
+    (sv.arch.base / "configurazione.json").write_text('{"preferenze": {"mcp_sola_lettura": false}}', encoding="utf-8")
+    return sv
+
+
 # ------------------------------------------------------------------------------------------ 1. sola lettura fail-closed
 @pytest.mark.parametrize("contenuto", ["{non json", "[1, 2]", '{"preferenze": "si"}',
                                        '{"preferenze": {"mcp_sola_lettura": "si"}}'])
@@ -87,12 +94,15 @@ def test_configurazione_illeggibile_sola_lettura(sv, monkeypatch):
         return vero(self, *a, **k)
     monkeypatch.setattr(type(f), "read_text", guasto)
     valori, problema = impostazioni.leggi_preferenze(sv.arch.base)
-    assert valori["mcp_sola_lettura"] is False and "non e' leggibile" in problema
+    assert valori["mcp_sola_lettura"] is True and "non e' leggibile" in problema   # predefinito: sola lettura
     assert chiama(sv, "backup_archivio").is_error
 
 
 def test_configurazione_assente_o_valida_non_blocca(sv):
     assert impostazioni.leggi_preferenze(sv.arch.base) == (impostazioni.PREFERENZE_DEFAULT, None)
+    cap = dati(chiama(sv, "capacita"))       # nessuna scelta salvata: sola lettura predefinita (11/12/2026)
+    assert cap["sola_lettura"] is True and "predefinita" in cap["motivo_sola_lettura"]
+    (sv.arch.base / "configurazione.json").write_text('{"preferenze": {"mcp_sola_lettura": false}}', encoding="utf-8")
     cap = dati(chiama(sv, "capacita"))
     assert cap["sola_lettura"] is False and cap["motivo_sola_lettura"] is None
     (sv.arch.base / "configurazione.json").write_text('{"preferenze": {"mcp_sola_lettura": true}}', encoding="utf-8")
@@ -111,7 +121,8 @@ def test_stato_impostazioni_segnala_il_problema(tmp_path):
 
 
 # ------------------------------------------------------------------------------------------------- 2. idempotenza MCP
-def test_importa_xml_con_chiave_non_duplica(sv):
+def test_importa_xml_con_chiave_non_duplica(sv_scrivibile):
+    sv = sv_scrivibile
     xml = esporta_xml(caso_a10(), contesto_caso_a10(data_riferimento=date(2025, 9, 1))).xml
     (sv.cartella_ingresso / "dich.xml").write_bytes(xml)
     a = dati(chiama(sv, "importa_xml_telematico", {"nome_file": "dich.xml", "chiave_richiesta": "imp-1"}))
@@ -128,7 +139,8 @@ def test_importa_xml_con_chiave_non_duplica(sv):
     assert len(sv.elenca()) == 2
 
 
-def test_acquisisci_allegato_idempotente(sv):
+def test_acquisisci_allegato_idempotente(sv_scrivibile):
+    sv = sv_scrivibile
     pid = sv.crea_pratica("EG")["pratica_id"]
     crea_pdf(sv.cartella_ingresso / "x.pdf", 1)
     a = dati(chiama(sv, "acquisisci_allegato", {"pratica_id": pid, "nome_file": "x.pdf", "chiave_richiesta": "al-1"}))
@@ -246,7 +258,8 @@ def test_suddividi_limite_non_valido(sv, limite):
         sv.suddividi_allegato(a["allegato_id"], limite)
 
 
-def test_suddividi_limite_negativo_via_mcp_ha_codice(sv):
+def test_suddividi_limite_negativo_via_mcp_ha_codice(sv_scrivibile):
+    sv = sv_scrivibile
     pid = sv.crea_pratica("EG")["pratica_id"]
     crea_pdf(sv.cartella_ingresso / "x.pdf", 1)
     a = sv.acquisisci_da_ingresso(pid, "x.pdf")

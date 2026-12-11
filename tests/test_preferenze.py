@@ -16,7 +16,7 @@ def _config(monkeypatch, tmp_path):
 def test_predefiniti():
     p = impostazioni.preferenze()
     assert p == {"pulizia_automatica": True, "pulizia_ore": 24, "avviso_visura_giorni": 90, "visura_blocca": False,
-                 "mcp_sola_lettura": False}
+                 "mcp_sola_lettura": True}   # dal 11/12/2026 Claude parte in sola lettura
 
 
 def test_salvataggio_parziale_conserva_le_altre_e_il_resto_del_file(tmp_path):
@@ -51,3 +51,28 @@ def test_variabile_d_ambiente_forza_la_sola_lettura(monkeypatch):
     impostazioni.salva({}, preferenze_nuove={"mcp_sola_lettura": False})
     monkeypatch.setenv("SUCCESSIONI_MCP_SOLA_LETTURA", "1")
     assert impostazioni.preferenze()["mcp_sola_lettura"] is True
+
+
+def test_stato_claude_e_info(tmp_path, monkeypatch):
+    """Lo stato mostrato dall'interfaccia (/api/info, «claude») segue la stessa regola del server MCP."""
+    from starlette.testclient import TestClient
+    from successioni.archivio import Archivio
+    from successioni.servizio import Servizio
+    from successioni.web import crea_app
+    monkeypatch.delenv("SUCCESSIONI_MCP_SOLA_LETTURA", raising=False)
+    f = tmp_path / "conf.json"
+    monkeypatch.setenv("SUCCESSIONI_CONFIG", str(f))
+    st = impostazioni.stato_claude()
+    assert st["sola_lettura"] is True and st["origine"] == "predefinito" and "Impostazioni" in st["motivo"]
+    impostazioni.salva({}, preferenze_nuove={"mcp_sola_lettura": False})
+    assert impostazioni.stato_claude() == {"sola_lettura": False, "origine": "preferenza", "motivo": None}
+    impostazioni.salva({}, preferenze_nuove={"mcp_sola_lettura": True})
+    assert impostazioni.stato_claude()["origine"] == "preferenza"
+    monkeypatch.setenv("SUCCESSIONI_MCP_SOLA_LETTURA", "1")
+    assert impostazioni.stato_claude()["origine"] == "ambiente"
+    monkeypatch.delenv("SUCCESSIONI_MCP_SOLA_LETTURA")
+    f.write_text("{rotto", encoding="utf-8")
+    assert impostazioni.stato_claude()["origine"] == "configurazione_non_valida"
+    f.write_text('{"preferenze": {"mcp_sola_lettura": false}}', encoding="utf-8")
+    with TestClient(crea_app(Servizio(Archivio(tmp_path / "d")), token="t", ammetti_host_di_prova=True)) as cl:
+        assert cl.get("/api/info?t=t").json()["claude"] == {"sola_lettura": False, "origine": "preferenza", "motivo": None}

@@ -202,7 +202,7 @@ def _dettaglio(chiave: str, valore: str | None) -> tuple[bool, str]:
 #   visura_blocca       bool    se vero, una visura vecchia o senza data blocca la finalizzazione invece di essere solo un avviso
 #   mcp_sola_lettura    bool    Claude (MCP) puo' leggere ma non modificare pratiche, file e archivio
 PREFERENZE_DEFAULT = {"pulizia_automatica": True, "pulizia_ore": 24, "avviso_visura_giorni": 90, "visura_blocca": False,
-                      "mcp_sola_lettura": False}
+                      "mcp_sola_lettura": True}   # 11/12/2026: Claude parte in sola lettura (revisione «mercato»)
 INTERVALLI_PREFERENZE = {"pulizia_ore": (1, 720), "avviso_visura_giorni": (30, 365)}
 
 
@@ -267,6 +267,30 @@ def leggi_preferenze(cartella_dati: Path | str | None = None) -> tuple[dict, str
     if sola_lettura_da_ambiente():
         valori["mcp_sola_lettura"] = True
     return valori, problema
+
+
+def stato_claude(cartella_dati: Path | str | None = None) -> dict:
+    """Se Claude (MCP) puo' modificare pratiche e archivio, con il motivo: stessa regola del server MCP (fail-closed), usata
+    anche dall'interfaccia per mostrarlo (11/12/2026). ``origine``: ambiente | configurazione_non_valida | preferenza |
+    predefinito (nessuna scelta salvata: dal 11/12/2026 si parte in sola lettura)."""
+    if sola_lettura_da_ambiente():
+        return {"sola_lettura": True, "origine": "ambiente", "motivo": "variabile d'ambiente SUCCESSIONI_MCP_SOLA_LETTURA"}
+    pref, problema = leggi_preferenze(cartella_dati)
+    if problema:
+        return {"sola_lettura": True, "origine": "configurazione_non_valida",
+                "motivo": problema + ": per sicurezza Claude resta in sola lettura finche' il file non viene corretto"}
+    try:
+        grezzo = json.loads(percorso_configurazione(cartella_dati).read_text(encoding="utf-8-sig"))
+        salvata = isinstance(grezzo, dict) and "mcp_sola_lettura" in (grezzo.get("preferenze") or {})
+    except (OSError, ValueError):
+        salvata = False
+    if not pref.get("mcp_sola_lettura"):
+        return {"sola_lettura": False, "origine": "preferenza", "motivo": None}
+    if salvata:
+        return {"sola_lettura": True, "origine": "preferenza", "motivo": "preferenza Impostazioni -> Operativita' e sicurezza"}
+    return {"sola_lettura": True, "origine": "predefinito",
+            "motivo": "impostazione predefinita: per permettere a Claude di modificare le pratiche togli la spunta «Claude (MCP) "
+                      "in sola lettura» in Impostazioni -> Operativita' e sicurezza"}
 
 
 def preferenze(cartella_dati: Path | str | None = None) -> dict:

@@ -271,8 +271,10 @@ def crea_app(servizio: Servizio | None = None, token: str | None = None, porta: 
 
     async def info(request):
         from .versioni import versioni
+        from . import impostazioni
         return {"versione": __version__, "versioni": versioni(), "archivio": str(sv.arch.base), "pid": os.getpid(),
-                "pdfa": {"ghostscript": bool(pdfa.trova_gs()), "veraPDF": bool(pdfa.trova_verapdf())}}
+                "pdfa": {"ghostscript": bool(pdfa.trova_gs()), "veraPDF": bool(pdfa.trova_verapdf())},
+                "claude": impostazioni.stato_claude(sv.arch.base)}   # 11/12/2026: indicatore «Claude: sola lettura / puo' modificare»
     info = api(info, query_ammessa=True)   # il lanciatore verifica la sessione con /api/info?t=...
 
     @api

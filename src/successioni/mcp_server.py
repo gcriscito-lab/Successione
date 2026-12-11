@@ -66,14 +66,8 @@ def costruisci(servizio: Servizio | None = None) -> MCPServer:
         """(sola lettura?, motivo). Fail-closed: un file di configurazione che esiste ma non si legge o non e' valido vale
         sola lettura (i predefiniti permetterebbero la scrittura)."""
         from . import impostazioni
-        pref, problema = impostazioni.leggi_preferenze(sv.arch.base)
-        if impostazioni.sola_lettura_da_ambiente():
-            return True, "variabile d'ambiente SUCCESSIONI_MCP_SOLA_LETTURA"
-        if problema:
-            return True, problema + ": per sicurezza Claude resta in sola lettura finche' il file non viene corretto"
-        if pref.get("mcp_sola_lettura"):
-            return True, "preferenza Impostazioni -> Operativita' e sicurezza"
-        return False, None
+        st = impostazioni.stato_claude(sv.arch.base)     # stessa regola mostrata dall'interfaccia (/api/info, «claude»)
+        return st["sola_lettura"], st["motivo"]
 
     def protetto(fn):
         scrittura = fn.__name__ not in STRUMENTI_LETTURA          # fail-closed: non classificato = scrittura

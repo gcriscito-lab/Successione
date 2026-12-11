@@ -157,6 +157,8 @@ def test_server_mcp_fermo_non_blocca_la_cartella_dati(tmp_path):
     base = tmp_path / "dati"
     _con_pratiche(base, 2)
     spostata = tmp_path / "dati-spostata"
+    (tmp_path / "cfg").mkdir(exist_ok=True)   # dal 11/12/2026 Claude parte in sola lettura: qui serve una chiamata che scrive
+    (tmp_path / "cfg" / "configurazione.json").write_text('{"preferenze": {"mcp_sola_lettura": false}}', encoding="utf-8")
     param = StdioServerParameters(command=sys.executable, args=["-m", "successioni.mcp_server"],
                                   env=_env_figlio(SUCCESSIONI_DATA=str(base),
                                                   SUCCESSIONI_CONFIG=str(tmp_path / "cfg" / "configurazione.json")))

@@ -15,6 +15,10 @@ Gli strumenti hanno prefisso `successioni_` (20): capacita, schema_dati, crea_pr
 Si legge sempre la pratica prima di modificarla: `aggiorna_pratica` richiede `revisione_attesa` e una `chiave_richiesta` univoca. Gli id delle righe non si scelgono: li assegna il sistema.
 
 ## Claude in sola lettura
+**Dal 11/12/2026 e' attiva di partenza**: finche' non salvi una scelta, Claude puo' leggere ma non modificare. Per permettergli di
+scrivere togli la spunta qui sotto. Lo stato in uso, con il motivo, e' in `GET /api/info` → `claude` (`sola_lettura`, `origine`:
+ambiente | configurazione_non_valida | preferenza | predefinito, `motivo`) e l'interfaccia lo mostra.
+
 Impostazioni → Operatività e sicurezza → «Claude (MCP) in sola lettura» (oppure `SUCCESSIONI_MCP_SOLA_LETTURA=1` nell'ambiente del server). La preferenza si
 rilegge a ogni chiamata: vale subito, senza riavviare. In sola lettura Claude puo' leggere pratiche, revisioni, differenze, verifiche, stato dei quadri e dei file,
 allegati e codici fiscali, ma gli strumenti che modificano o producono qualcosa (`crea_pratica`, `aggiorna_pratica`, `acquisisci_allegato`, `prepara_pdfa`,
