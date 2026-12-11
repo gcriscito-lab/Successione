@@ -244,6 +244,35 @@ def controlla_claude(windows: bool) -> list[dict]:
     return out
 
 
+RIMEDIO_FINESTRA = ("Installare Microsoft Edge WebView2 Runtime (versione Evergreen, gratuita, dal sito Microsoft) e "
+                    "riavviare Successioni. Nel frattempo il programma funziona ugualmente nel browser.")
+
+
+def controlla_finestra(windows: bool) -> dict | None:
+    """Finestra propria (WebView2 + pywebview + .NET Framework). Non indispensabile: senza, l'interfaccia si apre nel
+    browser. Carica .NET come all'apertura della finestra, senza aprirne una."""
+    if not windows:
+        return None
+    try:
+        import finestra as F
+    except Exception as e:  # noqa: BLE001
+        return voce("finestra", "mancante", f"il programma si aprira' nel browser: modulo della finestra non caricabile "
+                    f"({type(e).__name__}: {e})", "Pacchetto incompleto: reinstallare Successioni dallo zip originale.")
+    info = {"webview2": F.versione_webview2()}
+    motivo = F.motivo_non_disponibile()
+    if motivo is None:
+        try:
+            import clr  # noqa: F401 - pythonnet: carica .NET Framework
+            from importlib.metadata import version
+            info["pywebview"] = version("pywebview")
+        except Exception as e:  # noqa: BLE001
+            motivo = f".NET Framework non caricabile ({type(e).__name__}: {e})"
+    if motivo:
+        return voce("finestra", "mancante", f"il programma si aprira' nel browser: {motivo}", RIMEDIO_FINESTRA, **info)
+    return voce("finestra", "ok", f"finestra del programma disponibile (WebView2 {info['webview2']}, "
+                f"pywebview {info['pywebview']})", **info)
+
+
 def controlla_sistema(windows: bool) -> dict:
     info = {"sistema": platform.platform(), "macchina": platform.machine(), "python": platform.python_version()}
     wsl_dentro = False
@@ -272,6 +301,8 @@ def diagnosi(windows: bool | None = None) -> dict:
     windows = (os.name == "nt") if windows is None else windows
     origini = A.prepara_ambiente(windows=windows)
     voci = [controlla_sistema(windows), controlla_dipendenze()]
+    if (v := controlla_finestra(windows)) is not None:
+        voci.append(v)
     base = A.cartella_dati()
     voci += controlla_cartella_dati(base)
     voci += controlla_sqlite_e_percorsi(base)

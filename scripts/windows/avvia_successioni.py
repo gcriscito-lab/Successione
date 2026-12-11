@@ -1,7 +1,9 @@
 """Avviatore del pacchetto Successioni (collegamento sul desktop, server MCP per Claude, backup).
 
 Uso (dal pacchetto installato, con il Python incorporato):
-    python\\python.exe -s app\\avvia_successioni.py gui        interfaccia locale (solo 127.0.0.1) e browser
+    python\\pythonw.exe -s app\\avvia_successioni.py gui       finestra propria di Successioni (collegamento sul desktop)
+    python\\python.exe -s app\\avvia_successioni.py gui --browser   interfaccia nel browser (come fino al 2026-12)
+    python\\python.exe -s app\\avvia_successioni.py gui --no-browser   solo il server (prove, diagnosi)
     python\\python.exe -s app\\avvia_successioni.py mcp        server MCP su stdio (per Claude Desktop / Claude Code)
     python\\python.exe -s app\\avvia_successioni.py backup <cartella>
     python\\python.exe -s app\\avvia_successioni.py info       percorsi e strumenti effettivi (JSON)
@@ -13,8 +15,11 @@ Cosa aggiunge al comando `successioni` (src/successioni/cli.py), senza modificar
   (SUCCESSIONI_CONFIG): preferenze come «Claude in sola lettura» e profilo dello studio valgono per interfaccia e Claude;
 - con pythonw.exe (nessuna console) reindirizza stdout/stderr su un file di log: uvicorn altrimenti fallisce
   (`sys.stdout.isatty()` su None, provato il 2026-11-01);
-- se l'interfaccia e' gia' aperta riapre il browser sulla stessa sessione invece di fallire per porta occupata;
-  altrimenti usa la prima porta libera da 8765 a 8785.
+- se l'interfaccia e' gia' aperta porta davanti la sua finestra (o riapre il browser sulla stessa sessione) invece di
+  fallire per porta occupata; altrimenti usa la prima porta libera da 8765 a 8785;
+- dal 11/12/2026 l'interfaccia si apre in una finestra propria (``finestra.py``, motore WebView2): chiudere la finestra chiude
+  il programma. Se la finestra non si puo' aprire (manca WebView2) si usa il browser; senza console (pythonw.exe) un messaggio
+  di Windows tiene acceso il programma finche' non si preme OK. Gli errori di avvio senza console compaiono in un messaggio.
 In modalita' `mcp` non scrive nulla su stdout (riservato al protocollo).
 """
 from __future__ import annotations
@@ -32,6 +37,10 @@ import urllib.request
 from pathlib import Path
 
 QUI = Path(__file__).resolve().parent
+# Python incorporato del pacchetto (python313._pth): la cartella dello script non entra in sys.path, ma serve per
+# importare finestra.py che le sta accanto (provato installando il pacchetto il 2026-12-11).
+if str(QUI) not in sys.path:
+    sys.path.append(str(QUI))
 # Pacchetto: <radice>/app/avvia_successioni.py con il codice in app/src. Repository: scripts/windows/.
 if (QUI / "src" / "successioni").is_dir():
     RADICE, SRC, FONTI = QUI.parent, QUI / "src", QUI / "fonti"
@@ -44,6 +53,10 @@ VARIABILI_NOTE = ("SUCCESSIONI_DATA", "SUCCESSIONI_GS", "SUCCESSIONI_ICC", "SUCC
 PORTA_PREDEFINITA = 8765
 PORTE = range(8765, 8786)
 NOME_SESSIONE = "sessione_gui.json"
+ICONA = QUI / "successioni.ico"
+#: avviato senza console (pythonw.exe): stdout/stderr valgono None prima che proteggi_flussi li sostituisca con il log
+SENZA_CONSOLE = sys.stdout is None or sys.stderr is None
+APERTURE = ("finestra", "browser", "nessuna")
 
 
 def file_configurazione() -> Path:
@@ -192,18 +205,56 @@ def sessione_attiva(base: Path) -> dict | None:
     return None
 
 
-def avvia_gui(porta: int | None, apri_browser: bool) -> int:
+def _apri_nel_browser(url: str) -> None:
+    import webbrowser
+    webbrowser.open(url)
+
+
+def _server_in_thread(app, porta: int):
+    """Server dell'interfaccia in un thread (la finestra di Windows deve stare nel thread principale). Ritorna quando
+    risponde; RuntimeError se non parte entro 30 secondi."""
+    import uvicorn
+    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=porta, log_level="warning", use_colors=False))
+    t = threading.Thread(target=server.run, name="server-successioni", daemon=True)
+    t.start()
+    limite = time.monotonic() + 30
+    while not server.started:
+        if not t.is_alive() or time.monotonic() > limite:
+            server.should_exit = True
+            raise RuntimeError(f"il server dell'interfaccia non e' partito sulla porta {porta}")
+        time.sleep(0.05)
+    return server, t
+
+
+def _ferma(server, t) -> None:
+    server.should_exit = True
+    t.join(15)
+
+
+def avvia_gui(porta: int | None, apertura: str = "finestra") -> int:
+    """``apertura``: «finestra» (finestra propria, ripiego sul browser), «browser», «nessuna» (solo server)."""
     os.environ.setdefault("SUCCESSIONI_CONFIG", str(file_configurazione()))   # la schermata Impostazioni scrive qui
     base = cartella_dati()
     base.mkdir(parents=True, exist_ok=True)
-    proteggi_flussi(base / "log")
+    senza_console = proteggi_flussi(base / "log") is not None
+    F = None
+    motivo = None
+    if apertura == "finestra":
+        import finestra as F
+        motivo = F.motivo_non_disponibile()
+        if motivo:
+            print(f"Finestra propria non disponibile ({motivo}): si usa il browser.")
+            apertura = "browser"
+    profilo = base / "finestra"                     # profilo del motore della finestra (localStorage), accanto ai dati
     attiva = sessione_attiva(base)
     if attiva and porta in (None, attiva["porta"]):
         url = f"http://127.0.0.1:{attiva['porta']}/?t={attiva['token']}"
         print(f"Successioni e' gia' aperto: {url}")
-        if apri_browser:
-            import webbrowser
-            webbrowser.open(url)
+        if apertura == "finestra":
+            if not F.porta_in_primo_piano(attiva.get("hwnd") or 0, attiva.get("pid") or 0):
+                F.apri(url, cartella_profilo=profilo, icona=ICONA)    # aperto nel browser o senza finestra: se ne apre una
+        elif apertura == "browser":
+            _apri_nel_browser(url)
         return 0
     if porta is None:
         porta = next((p for p in PORTE if porta_libera(p)), None)
@@ -227,14 +278,38 @@ def avvia_gui(porta: int | None, apri_browser: bool) -> int:
     threading.Thread(target=_copia_avvio, daemon=True).start()
     url = f"http://127.0.0.1:{porta}/?t={token}"
     sess = base / NOME_SESSIONE
-    scrivi_sessione(sess, {"porta": porta, "token": token, "pid": os.getpid(), "avviata": time.strftime("%Y-%m-%dT%H:%M:%S")})
+    dati_sessione = {"porta": porta, "token": token, "pid": os.getpid(), "avviata": time.strftime("%Y-%m-%dT%H:%M:%S"),
+                     "apertura": apertura}
+    scrivi_sessione(sess, dati_sessione)
     print(f"Successioni: {url}")
     print(f"Archivio: {base}")
-    print("Lasciare aperta questa finestra durante il lavoro; chiuderla termina il programma (i dati sono gia' salvati).")
-    if apri_browser:
-        import webbrowser
-        threading.Timer(1.0, lambda: webbrowser.open(url)).start()
     try:
+        if apertura == "finestra":
+            server, t = _server_in_thread(app, porta)
+            try:
+                F.apri(url, cartella_profilo=profilo, icona=ICONA,
+                       al_mostrata=lambda hwnd: scrivi_sessione(sess, {**dati_sessione, "hwnd": hwnd}))
+            except Exception as e:                   # il motore non parte: si ripiega sul browser
+                print(f"Finestra propria non riuscita ({type(e).__name__}: {e}): si usa il browser.")
+                _apri_nel_browser(url)
+                F.messaggio("Successioni si e' aperto nel browser perche' la finestra del programma non e' partita.\n\n"
+                            "Premi OK quando hai finito: il programma si chiude (i dati sono gia' salvati).")
+            finally:
+                _ferma(server, t)
+            return 0
+        if apertura == "browser":
+            threading.Timer(1.0, lambda: _apri_nel_browser(url)).start()
+            if senza_console:                        # nessuna console da chiudere: un messaggio tiene acceso il programma
+                import finestra as F
+                server, t = _server_in_thread(app, porta)
+                try:
+                    F.messaggio("Successioni e' aperto nel browser"
+                                + (f" ({motivo})" if motivo else "") + ".\n\n"
+                                "Premi OK quando hai finito: il programma si chiude (i dati sono gia' salvati).")
+                finally:
+                    _ferma(server, t)
+                return 0
+        print("Lasciare aperta questa finestra durante il lavoro; chiuderla termina il programma (i dati sono gia' salvati).")
         uvicorn.run(app, host="127.0.0.1", port=porta, log_level="warning", use_colors=False)
     finally:
         try:
@@ -261,7 +336,8 @@ def main(argv=None) -> int:
     sub = ap.add_subparsers(dest="cmd")
     g = sub.add_parser("gui")
     g.add_argument("--porta", type=int, default=None)
-    g.add_argument("--no-browser", action="store_true")
+    g.add_argument("--no-browser", action="store_true", help="solo il server: niente finestra ne' browser")
+    g.add_argument("--browser", action="store_true", help="interfaccia nel browser invece che nella finestra propria")
     sub.add_parser("mcp")
     b = sub.add_parser("backup")
     b.add_argument("destinazione")
@@ -280,7 +356,24 @@ def main(argv=None) -> int:
     if cmd == "info":
         print(json.dumps(info(origini), indent=1, ensure_ascii=False))
         return 0
-    return avvia_gui(getattr(a, "porta", None), not getattr(a, "no_browser", False))
+    apertura = ("nessuna" if getattr(a, "no_browser", False) else "browser" if getattr(a, "browser", False) else "finestra")
+    try:
+        return avvia_gui(getattr(a, "porta", None), apertura)
+    except Exception as e:
+        # Senza console (collegamento con pythonw.exe) un errore sarebbe invisibile: lo si mostra in un messaggio di Windows.
+        # Con una console (o in prova, o solo server) resta l'errore normale.
+        if not SENZA_CONSOLE or apertura == "nessuna":
+            raise
+        import traceback
+        traceback.print_exc()                        # nel log (pythonw.exe) o nell'output catturato
+        try:   # direttamente con ctypes: il messaggio deve comparire anche se l'errore viene da finestra.py
+            import ctypes
+            ctypes.windll.user32.MessageBoxW(None, f"Successioni non si e' avviato:\n{type(e).__name__}: {e}\n\n"
+                                             "Esegui «Successioni - Diagnosi» dal menu Start e conserva il rapporto.",
+                                             "Successioni", 0x10 | 0x10000)      # MB_ICONERROR | MB_SETFOREGROUND
+        except Exception:
+            pass
+        return 1
 
 
 if __name__ == "__main__":

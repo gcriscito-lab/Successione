@@ -9,8 +9,11 @@ Installazione (una volta sola, senza diritti di amministratore):
     solo se lo zip proviene dal fornitore del programma.
 
 Uso:
- - Doppio clic su "Successioni" sul desktop: si apre il browser con il programma.
-   La finestra nera ridotta a icona e' il programma: chiuderla lo termina (i dati sono gia' salvati).
+ - Doppio clic su "Successioni" sul desktop: si apre la finestra del programma.
+   Chiuderla termina il programma; se ci sono modifiche non salvate, Successioni chiede prima conferma.
+   Un secondo doppio clic riporta in primo piano la finestra gia' aperta.
+ - La finestra usa Microsoft Edge WebView2, gia' presente in Windows 11 e nei Windows 10 aggiornati.
+   Se manca, Successioni si apre nel browser e la diagnosi indica come installarlo.
  - I dati restano in %LOCALAPPDATA%\Successioni (archivio e allegati).
 
 Strumenti esterni (installati a parte, vedi docs\INSTALLAZIONE_WINDOWS.md):

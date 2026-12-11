@@ -1,6 +1,7 @@
 @echo off
-rem Avvia l'interfaccia di Successioni (solo su questo PC, indirizzo 127.0.0.1) e apre il browser.
-rem Chiudere questa finestra termina il programma: i dati sono salvati a ogni modifica.
+rem Avvia Successioni con la console visibile (per l'assistenza): il collegamento sul desktop fa lo stesso senza console.
+rem Si apre la finestra del programma (o il browser se manca WebView2; "Successioni.cmd --browser" per scegliere il browser).
+rem Chiudere questa console termina il programma: i dati sono salvati a ogni modifica.
 setlocal
 set "BASE=%~dp0"
 title Successioni - lasciare aperta questa finestra durante il lavoro

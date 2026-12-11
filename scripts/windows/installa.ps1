@@ -6,7 +6,10 @@
 # Solo caratteri ASCII: Windows PowerShell 5.1 legge gli script senza BOM con la codifica locale.
 param(
     [string]$Destinazione = (Join-Path $env:LOCALAPPDATA 'Programs\Successioni'),
-    [switch]$SenzaCollegamenti
+    [switch]$SenzaCollegamenti,
+    # cartelle dei collegamenti (predefinite: desktop e menu Start dell'utente; altre solo per le prove)
+    [string]$CartellaDesktop = [Environment]::GetFolderPath('Desktop'),
+    [string]$CartellaStart = [Environment]::GetFolderPath('Programs')
 )
 $ErrorActionPreference = 'Stop'
 $Origine = $PSScriptRoot
@@ -64,17 +67,19 @@ Get-ChildItem -Recurse -File $Destinazione | Unblock-File
 
 if (-not $SenzaCollegamenti) {
     $shell = New-Object -ComObject WScript.Shell
-    $cartelle = @([Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('Programs'))
-    foreach ($c in $cartelle) {
+    foreach ($c in @($CartellaDesktop, $CartellaStart)) {
+        # Finestra del programma senza console (pythonw.exe). Senza WebView2 l'avviatore apre il browser.
+        # Successioni.cmd resta nel pacchetto per l'avvio con la console visibile (assistenza).
         $lnk = $shell.CreateShortcut((Join-Path $c 'Successioni.lnk'))
-        $lnk.TargetPath = Join-Path $Destinazione 'Successioni.cmd'
+        $lnk.TargetPath = Join-Path $Destinazione 'python\pythonw.exe'
+        $lnk.Arguments = '-s "' + (Join-Path $Destinazione 'app\avvia_successioni.py') + '" gui'
         $lnk.WorkingDirectory = $Destinazione
-        $lnk.WindowStyle = 7
-        $lnk.IconLocation = (Join-Path $Destinazione 'python\python.exe') + ',0'
-        $lnk.Description = 'Successioni - interfaccia locale (127.0.0.1)'
+        $lnk.WindowStyle = 1
+        $lnk.IconLocation = (Join-Path $Destinazione 'app\successioni.ico') + ',0'
+        $lnk.Description = 'Successioni - dichiarazioni di successione'
         $lnk.Save()
     }
-    $diag = $shell.CreateShortcut((Join-Path ([Environment]::GetFolderPath('Programs')) 'Successioni - Diagnosi.lnk'))
+    $diag = $shell.CreateShortcut((Join-Path $CartellaStart 'Successioni - Diagnosi.lnk'))
     $diag.TargetPath = Join-Path $Destinazione 'Diagnosi.cmd'
     $diag.WorkingDirectory = $Destinazione
     $diag.Save()

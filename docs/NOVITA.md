@@ -1,5 +1,16 @@
 Novità del programma (le più recenti in alto)
 
+11 dicembre 2026 — Successioni si apre nella sua finestra
+- Il collegamento «Successioni» apre una finestra del programma, con titolo e icona propri, senza barra degli indirizzi e
+  senza la console nera. Le pratiche e l'archivio restano gli stessi.
+- Se si chiude la finestra con modifiche non salvate, Successioni chiede conferma. Un secondo doppio clic riporta davanti
+  la finestra già aperta invece di aprirne un'altra.
+- I file da scaricare (XML, PDF, CSV) chiedono dove salvarli, partendo dalla cartella Download. I link a siti esterni si
+  aprono nel browser.
+- La finestra usa Microsoft Edge WebView2, già presente in Windows 11 e nei Windows 10 aggiornati. Se manca, Successioni si
+  apre nel browser come prima e la diagnosi («Successioni - Diagnosi») indica come installarlo.
+- Per aggiornare i collegamenti sul desktop e nel menu Start, rieseguire Installa.cmd dal nuovo pacchetto.
+
 11 dicembre 2026 — eliminare una pratica; si vede se Claude può modificare
 - «Elimina la pratica…» è l'ultima voce del menu «Operazioni» di un quadro con tabella (per esempio Eredi), accanto a «Duplica la
   pratica…». Per confermare si riscrive il titolo della pratica. Si cancellano dati, cronologia, allegati, file generati e

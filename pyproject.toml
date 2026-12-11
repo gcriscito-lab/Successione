@@ -11,6 +11,8 @@ dependencies = [
   "pillow>=10",
   "starlette>=0.40",
   "uvicorn>=0.30",
+  # finestra del programma su Windows (WebView2); altrove, o se manca WebView2, si usa il browser
+  "pywebview>=6.2,<7; sys_platform == 'win32'",
 ]
 [project.optional-dependencies]
 test = ["pytest", "httpx", "pytest-xdist"]

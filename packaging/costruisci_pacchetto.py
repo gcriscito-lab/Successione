@@ -31,16 +31,20 @@ QUI = Path(__file__).resolve().parent
 VERSIONI = QUI / "versioni.json"
 LOCK = QUI / "requisiti-win64.lock"
 WIN = RADICE / "scripts" / "windows"
+#: wheel costruite qui da sorgenti PyPI senza wheel (vedi wheel_locali/LEGGIMI.md); impronte nel lock come le altre
+WHEEL_LOCALI = QUI / "wheel_locali"
 
 #: script Python dell'avviatore, copiati in <pacchetto>/app
-SCRIPT_APP = ("avvia_successioni.py", "diagnosi.py", "configura_mcp.py", "verifica_backup.py")
+SCRIPT_APP = ("avvia_successioni.py", "finestra.py", "diagnosi.py", "configura_mcp.py", "verifica_backup.py")
+#: altri file dell'avviatore copiati in <pacchetto>/app (icona della finestra e dei collegamenti)
+FILE_APP = ("successioni.ico",)
 #: file per l'utente nella radice del pacchetto (convertiti in CRLF, solo ASCII)
 FILE_RADICE = ("Successioni.cmd", "Diagnosi.cmd", "Configura-MCP.cmd", "Verifica-backup.cmd", "Installa.cmd", "installa.ps1",
                "Disinstalla.cmd", "disinstalla.ps1", "LEGGIMI.txt")
 DOCUMENTI = ("INSTALLAZIONE_WINDOWS.md", "MANUALE_BREVE.md", "CONFIGURAZIONE_MCP.md")
 #: moduli che devono esistere nel pacchetto (import di primo livello del programma)
 MODULI_ATTESI = ("mcp", "lxml", "pypdf", "reportlab", "PIL", "starlette", "uvicorn", "pydantic", "pydantic_core",
-                 "anyio", "win32api")
+                 "anyio", "win32api", "webview", "pythonnet", "clr_loader", "proxy_tools", "bottle")
 IGNORA = shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo", "*.egg-info")
 
 
@@ -156,7 +160,7 @@ def scarica(url: str, dest: Path, sha_atteso: str | None) -> Path:
 
 def _pip_piattaforma(cfg: dict) -> list[str]:
     p = cfg["piattaforma_wheel"]
-    return ["--only-binary=:all:", "--platform", p["platform"], "--python-version", p["python_version"],
+    return ["--only-binary=:all:", "--find-links", str(WHEEL_LOCALI), "--platform", p["platform"], "--python-version", p["python_version"],
             "--implementation", p["implementation"], "--abi", p["abi"]]
 
 
@@ -240,7 +244,7 @@ def assembla(uscita: Path, embed_zip: Path, cfg: dict, cache_wheel: Path | None,
     app = uscita / "app"
     shutil.copytree(RADICE / "src" / "successioni", app / "src" / "successioni", ignore=IGNORA)
     shutil.copytree(RADICE / "fonti", app / "fonti")
-    for n in SCRIPT_APP:
+    for n in SCRIPT_APP + FILE_APP:
         shutil.copy2(WIN / n, app / n)
     for n in FILE_RADICE:
         _crlf_ascii(WIN / n, uscita / n)
@@ -317,7 +321,7 @@ def verifica(cartella: Path, con_wheel: bool = True) -> list[str]:
                 problemi.append(f"wheel del lock non installata: {w['nome']}")
     app = cartella / "app"
     for n in ("src/successioni/cli.py", "src/successioni/mcp_server.py", "src/successioni/static/index.html",
-              "src/successioni/static/app.js", "src/successioni/static/app.css", *SCRIPT_APP):
+              "src/successioni/static/app.js", "src/successioni/static/app.css", *SCRIPT_APP, *FILE_APP):
         if not (app / n).exists():
             problemi.append(f"programma incompleto: manca app/{n}")
     manifest_fonti = RADICE / "fonti" / "manifest.json"
