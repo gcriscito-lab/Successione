@@ -62,6 +62,7 @@ def scenario(tmp_path_factory):
     export = sv.esporta(pid, cf_fornitore=CF_FORN, scopo="bozza_tecnica")
     backup = radice / "Backup del 1 novembre" / "Successioni"
     env = {k: v for k, v in os.environ.items() if not k.startswith("SUCCESSIONI_")}
+    env["PYTHONPATH"] = str(RADICE / "src")       # il codice di questo checkout, non il pacchetto installato altrove
     env["SUCCESSIONI_DATA"] = str(d1)
     r = subprocess.run([sys.executable, "-m", "successioni.cli", "backup", str(backup)], env=env,
                        capture_output=True, text=True, timeout=120)
@@ -126,6 +127,7 @@ def test_a02_verifica_backup_integra_anche_i_file_dei_job(scenario):
 
 def test_a02_comando_ripristina_cartella_nuova_e_rifiuto_su_archivio_in_uso(scenario, tmp_path):
     env = {k: v for k, v in os.environ.items() if not k.startswith("SUCCESSIONI_")}
+    env["PYTHONPATH"] = str(RADICE / "src")       # il codice di questo checkout, non il pacchetto installato altrove
     nuova = tmp_path / "Dati ripristinati è"
     r = subprocess.run([sys.executable, "-m", "successioni.cli", "ripristina", str(scenario["backup"]),
                         "--destinazione", str(nuova)], env=env, capture_output=True, text=True, timeout=120)

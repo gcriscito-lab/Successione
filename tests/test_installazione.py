@@ -43,7 +43,8 @@ def _ferma_avviatore(proc):
 
 def _env(base: Path, **extra) -> dict:
     env = {k: v for k, v in os.environ.items() if not k.startswith("SUCCESSIONI_")}
-    env.update({"SUCCESSIONI_DATA": str(base), "SUCCESSIONI_CONFIG": str(base.parent / "configurazione.json")})
+    env.update({"SUCCESSIONI_DATA": str(base), "SUCCESSIONI_CONFIG": str(base.parent / "configurazione.json"),
+                "PYTHONPATH": str(RADICE / "src")})    # il codice di questo checkout, non il pacchetto installato altrove
     env.update(extra)
     return env
 
@@ -223,6 +224,9 @@ def test_mcp_stdio_tramite_avviatore_stesso_archivio_e_chiusura(tmp_path):
     from successioni.archivio import Archivio
     from successioni.servizio import Servizio
     base = tmp_path / NOME_ITALIANO
+    # dal 11/12/2026 Claude parte in sola lettura: questa prova crea una pratica, quindi la scrittura va permessa
+    base.parent.mkdir(parents=True)                       # SUCCESSIONI_CONFIG di _env: base.parent/configurazione.json
+    (base.parent / "configurazione.json").write_text('{"preferenze": {"mcp_sola_lettura": false}}', encoding="utf-8")
     p = subprocess.Popen([sys.executable, "-s", str(WIN / "avvia_successioni.py"), "mcp"], env=_env(base),
                          stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     righe_stdout = []

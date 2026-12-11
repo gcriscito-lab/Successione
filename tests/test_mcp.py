@@ -1,12 +1,30 @@
 """Prova A03 lato server: processo MCP reale via stdio, stesso archivio del servizio (GUI)."""
 import json
 import sys
+from pathlib import Path
 import anyio
 import pytest
 from mcp.client import Client
 from mcp.client.stdio import StdioServerParameters, stdio_client
 from successioni.archivio import Archivio
 from successioni.servizio import Servizio
+
+
+SRC = Path(__file__).resolve().parents[1] / "src"
+
+
+def _server(base, **env) -> StdioServerParameters:
+    """Server MCP reale via stdio, con due accorgimenti (11/12/2026).
+
+    - PYTHONPATH: il processo figlio usa il codice di questo checkout anche da un worktree, non il pacchetto installato
+      in modalita' modificabile, che puo' puntare a un'altra cartella (lo stdio_client dell'SDK non eredita l'ambiente:
+      passa solo poche variabili di sistema piu' quelle indicate qui).
+    - Claude abilitato a scrivere: dal 11/12/2026 la preferenza predefinita e' la sola lettura e queste prove scrivono."""
+    base = Path(base)
+    base.mkdir(parents=True, exist_ok=True)
+    (base / "configurazione.json").write_text('{"preferenze": {"mcp_sola_lettura": false}}', encoding="utf-8")
+    return StdioServerParameters(command=sys.executable, args=["-m", "successioni.mcp_server"],
+                                 env={"SUCCESSIONI_DATA": str(base), "PYTHONPATH": str(SRC), **env})
 
 
 def dati(res):
@@ -20,8 +38,7 @@ def test_ce01_mcp_esporta_caso_completo_intermediario_con_allegati(tmp_path):
     from test_correzioni_codex import pratica_con_allegati
     from telematico_casi import CF_LUCA
     sv, pid = pratica_con_allegati(tmp_path)
-    param = StdioServerParameters(command=sys.executable, args=['-m', 'successioni.mcp_server'],
-                                  env={'SUCCESSIONI_DATA': str(sv.arch.base)})
+    param = _server(sv.arch.base)
 
     async def scenario():
         from mcp.client.session import ClientSession
@@ -50,8 +67,7 @@ def test_ce01_mcp_esporta_caso_completo_intermediario_con_allegati(tmp_path):
 def test_mcp_stdio_stessa_pratica_della_gui(tmp_path):
     base = tmp_path / "dati"
     sv = Servizio(Archivio(base))            # "interfaccia"
-    param = StdioServerParameters(command=sys.executable, args=["-m", "successioni.mcp_server"],
-                                  env={"SUCCESSIONI_DATA": str(base), "PATH": "/usr/bin:/bin"})
+    param = _server(base, PATH="/usr/bin:/bin")
 
     async def scenario():
         from mcp.client.session import ClientSession
@@ -82,8 +98,7 @@ def test_mcp_stdio_stessa_pratica_della_gui(tmp_path):
 
 def test_mcp_annotazioni_prefisso_e_paginazione(tmp_path):
     base = tmp_path / "dati"
-    param = StdioServerParameters(command=sys.executable, args=["-m", "successioni.mcp_server"],
-                                  env={"SUCCESSIONI_DATA": str(base), "PATH": "/usr/bin:/bin"})
+    param = _server(base, PATH="/usr/bin:/bin")
 
     async def scenario():
         from mcp.client.session import ClientSession
@@ -104,8 +119,7 @@ def test_mcp_annotazioni_prefisso_e_paginazione(tmp_path):
 
 def test_mcp_stato_quadri_e_blocco_non_supportati(tmp_path):
     base = tmp_path / "dati"
-    param = StdioServerParameters(command=sys.executable, args=["-m", "successioni.mcp_server"],
-                                  env={"SUCCESSIONI_DATA": str(base), "PATH": "/usr/bin:/bin"})
+    param = _server(base, PATH="/usr/bin:/bin")
 
     async def scenario():
         from mcp.client.session import ClientSession
@@ -144,9 +158,7 @@ def test_mcp_suddividi_allegato_oltre_limite(tmp_path):
         c.showPage()
     c.save()
     assert f.stat().st_size > LIMITE
-    param = StdioServerParameters(command=sys.executable, args=["-m", "successioni.mcp_server"],
-                                  env={"SUCCESSIONI_DATA": str(base), "PATH": os.environ.get('PATH', ''),
-                                       "SUCCESSIONI_GS": pdfa.trova_gs(), "SUCCESSIONI_ICC": pdfa._icc()})
+    param = _server(base, PATH=os.environ.get('PATH', ''), SUCCESSIONI_GS=pdfa.trova_gs(), SUCCESSIONI_ICC=pdfa._icc())
 
     async def scenario():
         from mcp.client.session import ClientSession
