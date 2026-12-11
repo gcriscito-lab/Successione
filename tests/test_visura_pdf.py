@@ -180,3 +180,37 @@ def test_ordina_righe_e_beni_per_comune_e_foglio(tmp_path):
     assert chiavi == sorted(chiavi)
     with pytest.raises(DatiNonValidi, match="nessun bene"):
         sv.ordina_beni(pid, sv.leggi(pid)["revisione"], "EQ")
+
+
+# ------------------------------------------------------------------ superficie dei terreni (ha are ca), 11/12/2026
+def test_superficie_ha_are_ca_dalle_cifre_unite():
+    from successioni.collegamenti.catasto import superficie_da_visura as S
+    assert S("740") == {"ettari": 0, "are": 7, "centiare": 40}
+    assert S("2128") == {"ettari": 0, "are": 21, "centiare": 28}
+    assert S("12345") == {"ettari": 1, "are": 23, "centiare": 45}
+    assert S("1 23 45") == {"ettari": 1, "are": 23, "centiare": 45}
+    assert S("") is None and S("0") is None and S("n.d.") is None and S(None) is None
+
+
+def test_superficie_del_terreno_dalla_visura_senza_toccare_quella_scritta_a_mano(tmp_path):
+    sv, pid = _servizio(tmp_path)
+    st = sv.visura_carica(pid, TERRENI, nome="terreni.pdf")
+    assert not any(x["codice"] == "CAMPI_SENZA_DESTINAZIONE" and "superficie" in x["campi"] for x in st["proposta"]["segnalazioni"])
+    chiavi = {i["particella"]: i["chiave"] for i in st["immobili"]}
+    r = sv.visura_applica(pid, sv.leggi(pid)["revisione"], [chiavi["301"]], chiave="sup-1")
+    assert r["applicate"] == 1 and r["superfici"] == 1
+    d = sv.leggi(pid)["dati"]
+    t = next(b for b in d["beni"] if b.get("particella") == "301")
+    assert d["opzioni"]["telematico"]["beni"][t["id"]]["superficie"] == {"ettari": 0, "are": 7, "centiare": 40}
+    # superficie scritta a mano su un altro terreno: la visura non la sostituisce
+    tel = d["opzioni"]["telematico"]
+    rev = sv.leggi(pid)["revisione"]
+    sv.visura_applica(pid, rev, [chiavi["55"]], chiave="sup-2")
+    d = sv.leggi(pid)["dati"]
+    t55 = next(b for b in d["beni"] if b.get("particella") == "55")
+    tel = d["opzioni"]["telematico"]
+    tel["beni"][t55["id"]]["superficie"] = {"ettari": 0, "are": 50, "centiare": 0}
+    rev = sv.aggiorna(pid, sv.leggi(pid)["revisione"], [{"op": "set", "sezione": "opzioni", "campi": {"telematico": tel}}])["revisione"]
+    r = sv.visura_applica(pid, rev, [chiavi["55"]], chiave="sup-3")
+    assert r.get("superfici", 0) == 0
+    assert sv.leggi(pid)["dati"]["opzioni"]["telematico"]["beni"][t55["id"]]["superficie"] == {"ettari": 0, "are": 50, "centiare": 0}

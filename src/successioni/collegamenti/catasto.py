@@ -275,6 +275,18 @@ def _diritti_immobili() -> set[str]:
         return set()
 
 
+def superficie_da_visura(testo) -> dict | None:
+    """Colonna «ha - are - ca» delle Risultanze catastali di Entratel: le cifre arrivano unite (es. «2128»). Le centiare sono
+    metri quadrati, l'ara vale 100 m² e l'ettaro 10.000 m²: il numero e' la superficie in m² e la scomposizione e' unica
+    (2128 = 0 ha, 21 are, 28 ca). Restituisce {ettari, are, centiare} come in opzioni.telematico (SUP.CHIAVI_SUPERFICIE),
+    oppure None se il testo non e' un numero intero (11/12/2026)."""
+    t = re.sub(r"[\s.]", "", str(testo or ""))
+    if not re.fullmatch(r"\d{1,9}", t) or int(t) == 0:
+        return None
+    n = int(t)
+    return {"ettari": n // 10000, "are": n // 100 % 100, "centiare": n % 100}
+
+
 def proponi_importazione(immobili: list[dict], dati_pratica: dict, *, cf_defunto: str | None = None,
                          selezione: list[str] | None = None) -> dict:
     """Confronta gli immobili acquisiti con i beni della pratica e propone operazioni per `Servizio.aggiorna`
@@ -285,6 +297,7 @@ def proponi_importazione(immobili: list[dict], dati_pratica: dict, *, cf_defunto
         cf_defunto = next((p.get("codice_fiscale") for p in dati_pratica.get("persone", [])
                            if p.get("ruolo") == "defunto"), None)
     operazioni, conflitti, invariati, nuovi, aggiornati, segnalazioni = [], [], [], [], [], []
+    superfici: list[dict] = []   # {chiave, bene_id, superficie}: vanno in opzioni.telematico.beni (visura_applica)
     for im in immobili:
         k = im["chiave"]
         if selezione is not None and k not in selezione:
@@ -326,13 +339,17 @@ def proponi_importazione(immobili: list[dict], dati_pratica: dict, *, cf_defunto
         segnalazioni.append({"codice": "SITUAZIONE_AL_DECESSO", "chiave": k,
                              "messaggio": "titolarita' catastale da verificare alla data del decesso; "
                                           "l'acquisizione non prova la proprieta' ne' agevolazioni"})
+        sup = superficie_da_visura(im.get("superficie")) if im["catasto"] == "T" else None
         non_mappati = sorted(c for c in ("reddito_agrario", "superficie", "qualita", "partita")
-                             + (("reddito_dominicale",) if im["catasto"] == "F" else ("classe",)) if im.get(c))
+                             + (("reddito_dominicale",) if im["catasto"] == "F" else ("classe",))
+                             if im.get(c) and not (c == "superficie" and sup))
         if non_mappati:
             segnalazioni.append({"codice": "CAMPI_SENZA_DESTINAZIONE", "chiave": k, "campi": non_mappati,
                                  "messaggio": "dati restituiti senza campo corrispondente nel modello: conservati "
                                               "nell'acquisizione (vedi docs/PROPOSTE_collegamenti.md)"})
         esistente = bene_corrispondente(im, beni)
+        if sup:
+            superfici.append({"chiave": k, "bene_id": id_bene(k) if esistente is None else esistente["id"], "superficie": sup})
         if esistente is None:
             operazioni.append({"op": "upsert", "coll": "beni", "id": id_bene(k), "campi": campi})
             nuovi.append(k)
@@ -354,7 +371,7 @@ def proponi_importazione(immobili: list[dict], dati_pratica: dict, *, cf_defunto
         elif not conf:
             invariati.append(k)
     return {"operazioni": operazioni, "origine": "acquisito", "nuovi": nuovi, "aggiornati": aggiornati,
-            "invariati": invariati, "conflitti": conflitti, "segnalazioni": segnalazioni,
+            "invariati": invariati, "conflitti": conflitti, "segnalazioni": segnalazioni, "superfici": superfici,
             "nota": "proposta: applicarla con Servizio.aggiorna(pratica_id, revisione, operazioni, origine='acquisito')"}
 
 

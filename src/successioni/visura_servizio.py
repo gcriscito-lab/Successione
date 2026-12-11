@@ -7,6 +7,8 @@ stessi metodi.
 """
 from __future__ import annotations
 
+import copy
+
 from .errori import DatiNonValidi
 
 LIMITE_VISURA = 20 * 1024 * 1024
@@ -84,9 +86,23 @@ class VisuraMixin:
         st = self.visura_stato(pratica_id, selezione=selezione)
         if not st["job_id"]:
             raise DatiNonValidi("nessuna visura caricata per questa pratica")
-        ops = st["proposta"]["operazioni"]
+        ops = list(st["proposta"]["operazioni"])
+        # superficie dei terreni (ha are ca) nei dati del file (opzioni.telematico.beni[id].superficie), 11/12/2026: solo se
+        # quel terreno non ne ha gia' una, quindi una superficie scritta a mano non viene mai sostituita
+        dati = self.leggi(pratica_id)["dati"]
+        tel = copy.deepcopy((dati.get("opzioni") or {}).get("telematico") or {})
+        sup_beni = tel.setdefault("beni", {})
+        superfici = 0
+        for s in st["proposta"].get("superfici", []):
+            ent = sup_beni.setdefault(s["bene_id"], {})
+            if not ent.get("superficie"):
+                ent["superficie"] = s["superficie"]
+                superfici += 1
+        if superfici:
+            ops.append({"op": "set", "sezione": "opzioni", "campi": {"telematico": tel}})
         if not ops:
             return {"applicate": 0, "revisione": revisione_attesa, "conflitti": st["proposta"]["conflitti"]}
         r = self.aggiorna(pratica_id, revisione_attesa, ops, chiave=chiave, canale=canale, origine="acquisito")
-        return {"applicate": len(ops), "revisione": r.get("revisione"), "conflitti": st["proposta"]["conflitti"],
-                "nuovi": st["proposta"]["nuovi"], "aggiornati": st["proposta"]["aggiornati"]}
+        return {"applicate": len(ops) - (1 if superfici else 0), "superfici": superfici, "revisione": r.get("revisione"),
+                "conflitti": st["proposta"]["conflitti"], "nuovi": st["proposta"]["nuovi"],
+                "aggiornati": st["proposta"]["aggiornati"]}
