@@ -349,6 +349,16 @@ STRUTTURATI: dict[str, dict] = {
         "aiuto": "Obbligatorio («sì») solo con il codice Z: impegno a unire catastalmente gli immobili contigui entro tre "
                  "anni (dichiarazione i; XSD, FlagContigui)."},
 }
+
+#: Quadri in cui l'esportazione supporta ciascun codice di agevolazione (11/12/2026): il menu della riga di devoluzione propone
+#: solo quelli del quadro del bene. Copia delle tabelle di telematico/prima_casa.py (P, X, Z: solo EC), riduzioni_art25.py e
+#: agevolazioni.py (QUADRI_SUPPORTATI); tests/test_maschere_strutturati.py verifica che coincidano.
+QUADRI_AGEVOLAZIONI: dict[str, tuple[str, ...]] = {
+    "P": ("EC",), "X": ("EC",), "Z": ("EC",), "L": ("EB", "EC", "EL", "EM"), "Q": ("EN", "EO"), "R": ("EB", "EC", "EL", "EM"),
+    "F": ("EC", "EM"), "A": ("EB", "EC"), "C": ("EB",), "D": ("EB", "EC", "EN", "EO"), "E": ("EB",), "G": ("EN",), "H": ("EC",),
+    "M": ("EB", "EC"), "N": ("EB",)}
+for _o in STRUTTURATI["devoluzioni.agevolazioni"]["opzioni"]:
+    _o["quadri"] = list(QUADRI_AGEVOLAZIONI[_o["valore"]])
 SEZIONI = {"opzioni": None, "note": None}  # sezioni libere (dict), non esportate se interne
 
 

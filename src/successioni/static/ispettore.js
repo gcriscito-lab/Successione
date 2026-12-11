@@ -162,11 +162,17 @@ function renderStrutturati(ins, q, r) {
     const sd = (S.schema.strutturati || {})['devoluzioni.agevolazioni'];
     const bene = (S.P.dati.beni || []).find(b => b.id === valRiga(r, 'bene_id'));
     const attuale = String(valore('agevolazioni') || '').toUpperCase();
-    ins.append(h('h3', { class: 'con-aiuto', title: sd.aiuto || '' }, 'Agevolazione (prima casa, riduzioni)'));
-    ins.append(campoStrutturato(sd, valore('agevolazioni'), v => { scrivi('agevolazioni', v); renderIns(); }, null));
+    // 11/12/2026: solo i codici ammessi nel quadro del bene (opzione «quadri», server: schema.QUADRI_AGEVOLAZIONI); un valore gia'
+    // salvato e non ammesso resta visibile come «valore non previsto»
+    const qb = bene ? quadroBene(bene) : null;
+    const sdq = qb ? { ...sd, opzioni: sd.opzioni.filter(o => !o.quadri || o.quadri.includes(qb)) } : sd;
+    ins.append(h('h3', { class: 'con-aiuto', title: sd.aiuto || '' }, 'Agevolazione o esenzione'));
+    ins.append(campoStrutturato(sdq, valore('agevolazioni'), v => { scrivi('agevolazioni', v); renderIns(); }, null));
     ins.append(h('div', { class: 'mut aiuto-voce' }, sd.aiuto));
-    if (bene && ['P', 'X', 'Z'].includes(attuale) && quadroBene(bene) !== 'EC')
-      ins.append(h('div', { class: 'nota stretta' }, 'Il bene collegato non è un fabbricato del quadro EC: i codici P, X, Z sono ammessi solo lì e l\'esportazione segnalerà un errore.'));
+    if (qb && !sdq.opzioni.length) ins.append(h('div', { class: 'mut' }, 'Nessuna agevolazione gestita dal programma per i beni del quadro ' + qb + '.'));
+    const voceAtt = sd.opzioni.find(o => o.valore === attuale);
+    if (qb && voceAtt && voceAtt.quadri && !voceAtt.quadri.includes(qb))
+      ins.append(h('div', { class: 'nota stretta' }, 'Il codice ' + attuale + ' non è ammesso per un bene del quadro ' + qb + ' (solo ' + voceAtt.quadri.join(', ') + '): l\'esportazione segnalerà un errore.'));
     const rd = (S.schema.strutturati || {})['devoluzioni.riduzioni'];
     ins.append(h('h3', { class: 'con-aiuto', title: rd.aiuto || '' }, 'Riduzione art. 25 comma 1'));
     ins.append(campoStrutturato(rd, valore('riduzioni'), v => scrivi('riduzioni', v), null));

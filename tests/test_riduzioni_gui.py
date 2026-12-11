@@ -93,7 +93,7 @@ def test_codice_l_del_dichiarante_con_data_convertita_dalla_gui(tmp_path):
 
 def test_le_maschere_coprono_tutti_i_codici_e_le_chiavi_lette_dall_esportazione():
     st = S.STRUTTURATI
-    assert [o["valore"] for o in st["devoluzioni.agevolazioni"]["opzioni"]][-4:] == list(RA.CODICI_AGEV) == ["L", "Q", "R", "F"]
+    assert [o["valore"] for o in st["devoluzioni.agevolazioni"]["opzioni"]][3:7] == list(RA.CODICI_AGEV) == ["L", "Q", "R", "F"]   # dopo P, X, Z; seguono A-N (11/12/2026)
     assert [o["valore"] for o in st["devoluzioni.riduzioni"]["opzioni"]] == list(RA.CODICI_RID)
     for o in st["devoluzioni.agevolazioni"]["opzioni"] + st["devoluzioni.riduzioni"]["opzioni"]:
         assert o["etichetta"].strip() and o["aiuto"].strip()

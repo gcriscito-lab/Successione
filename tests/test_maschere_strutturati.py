@@ -53,6 +53,12 @@ def test_i_valori_ammessi_della_maschera_sono_quelli_dell_esportazione():
     assert _valori("devoluzioni.agevolazioni") == list(PC.CODICI) + list(RA.CODICI_AGEV) + list(AG.CODICI)
 
 
+def test_i_quadri_di_ogni_agevolazione_sono_quelli_dell_esportazione():
+    from successioni.quote_griglia import _quadri_per_codice
+    esp = _quadri_per_codice()
+    assert {o["valore"]: tuple(o["quadri"]) for o in S.STRUTTURATI["devoluzioni.agevolazioni"]["opzioni"]} == esp
+
+
 def test_le_agevolazioni_del_menu_indicano_i_quadri_supportati_dall_esportazione():
     # la prima frase dell'aiuto di A, C, D, E, G, H, M, N nomina esattamente i quadri di agevolazioni.QUADRI_SUPPORTATI
     for o in S.STRUTTURATI["devoluzioni.agevolazioni"]["opzioni"]:
