@@ -99,7 +99,7 @@ AIUTI_INTERFACCIA: dict[str, str] = {
 AIUTI["beni.tipo_titolo"] = ("Quadro EO: scegli il tipo di titolo. Con «esente» (3) il valore è esente e nel file va in "
                              "ValoreEsente, non in Valore. I titoli quotati richiedono il codice fiscale dell'emittente.")
 AIUTI["devoluzioni.agevolazioni"] = ("Codice di agevolazione della riga di devoluzione. Prima casa (P, X, Z): solo per i "
-                                     "fabbricati del quadro EC. Riduzioni dell'imposta di successione (L, Q, R, F) ed esenzioni "
+                                     "fabbricati dei quadri EC ed EM. Riduzioni dell'imposta di successione (L, Q, R, F) ed esenzioni "
                                      "(A, C, D, E, G, H, M, N; Fascicolo I, Allegato 2 e quadro sinottico delle agevolazioni): vedi il "
                                      "dettaglio e i quadri per ciascun codice.")
 
@@ -351,10 +351,10 @@ STRUTTURATI: dict[str, dict] = {
 }
 
 #: Quadri in cui l'esportazione supporta ciascun codice di agevolazione (11/12/2026): il menu della riga di devoluzione propone
-#: solo quelli del quadro del bene. Copia delle tabelle di telematico/prima_casa.py (P, X, Z: solo EC), riduzioni_art25.py e
+#: solo quelli del quadro del bene. Copia delle tabelle di telematico/prima_casa.py (P, X, Z: EC ed EM), riduzioni_art25.py e
 #: agevolazioni.py (QUADRI_SUPPORTATI); tests/test_maschere_strutturati.py verifica che coincidano.
 QUADRI_AGEVOLAZIONI: dict[str, tuple[str, ...]] = {
-    "P": ("EC",), "X": ("EC",), "Z": ("EC",), "L": ("EB", "EC", "EL", "EM"), "Q": ("EN", "EO"), "R": ("EB", "EC", "EL", "EM"),
+    "P": ("EC", "EM"), "X": ("EC", "EM"), "Z": ("EC", "EM"), "L": ("EB", "EC", "EL", "EM"), "Q": ("EN", "EO"), "R": ("EB", "EC", "EL", "EM"),
     "F": ("EC", "EM"), "A": ("EB", "EC"), "C": ("EB",), "D": ("EB", "EC", "EN", "EO"), "E": ("EB",), "G": ("EN",), "H": ("EC",),
     "M": ("EB", "EC"), "N": ("EB",)}
 for _o in STRUTTURATI["devoluzioni.agevolazioni"]["opzioni"]:

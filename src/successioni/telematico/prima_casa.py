@@ -4,7 +4,9 @@ Ogni regola cita la fonte (annotazione XSD di ``fornituraSUC13_v1.xsd`` SUC13_20
 pagina PDF). Nessuna regola dalla memoria. Dettaglio e casi esclusi: ``docs/regole/prima_casa.md``.
 
 PERIMETRO SUPPORTATO
-- quadro EC (fabbricati non tavolari, Italia), un codice per riga di devoluzione, letto da
+- quadri EC (fabbricati non tavolari, Italia) ed EM (fabbricati tavolari, dall'11/12/2026: annotazioni XSD di
+  ``DevoluzioneImmobili_Type/Agevolazioni`` «quadri EC, EM» e di ``SezioneII_AgevPrimaCasa/ImmobilePrincipale`` «quadro EC o
+  EM»), un codice per riga di devoluzione, letto da
   ``opzioni.telematico.devoluzioni[<id>].agevolazioni`` ('P', 'X' o 'Z');
 - P: abitazione con categoria A/2-A/7 (Fascicolo I p. PDF 60: categorie «diverse da A/1, A/8 e A/9»), un solo immobile per
   soggetto; X: pertinenza C/2, C/6 o C/7, una per categoria, solo se lo stesso soggetto ha P; Z: immobile contiguo, solo del
@@ -15,8 +17,8 @@ PERIMETRO SUPPORTATO
 - quadro EF: rigo EF4 (Numero, valore, imposta fissa), esclusione dei beni agevolati dai righi EF1 ed EF9.
 
 NON SUPPORTATI (blocco con motivo, mai implementati per analogia): codice Y; codice Z senza P dello stesso soggetto o richiesto da
-un soggetto diverso dal dichiarante; quadro EM (il diritto di abitazione del coniuge, campo DirittoAbitazione, e' in
-diritto_abitazione.py, che estende pc_beni, pc_numero, pc_eg e pc_dichiarante);
+un soggetto diverso dal dichiarante (il diritto di abitazione del coniuge, campo DirittoAbitazione, e' in
+diritto_abitazione.py, che estende pc_beni, pc_numero, pc_eg e pc_dichiarante, e nel quadro EM non e' ancora gestito);
 requisiti dei trasferiti all'estero, delle forze armate (Opzioni FlagTrasferitoEstero, FlagForzeArmate, ...); evento
 eccezionale cod. 1; credito d'imposta (Sezione III); combinazioni con altre agevolazioni o con riduzioni.
 """
@@ -28,6 +30,8 @@ from .. import valori as V
 
 #: codici implementati
 CODICI = ("P", "X", "Z")
+#: quadri in cui i codici sono gestiti (annotazione XSD DevoluzioneImmobili_Type/Agevolazioni: «quadri EC, EM»)
+QUADRI = ("EC", "EM")
 #: categorie ammesse per l'abitazione (P, Z): Fascicolo I p. PDF 60 «case di abitazione con categorie catastali diverse da
 #: A/1, A/8 e A/9». Le altre categorie A (A/10, A/11) e B-F non sono classificate dalle fonti: non supportate.
 CAT_ABITAZIONE = ("A2", "A3", "A4", "A5", "A6", "A7")
@@ -53,7 +57,7 @@ def inizializza(x) -> None:
     """Stato per esportazione: righe con agevolazione, beni agevolati, richieste di soggetti diversi dal dichiarante."""
     x.agev_dev = {}          # id devoluzione -> codice
     x.agev_righe = []        # {"did", "bene_id", "persona_id", "codice", "quadro"}
-    x.info_ec = {}           # id bene -> {"luogo", "cat", "sezione", "categoria"}
+    x.info_ec = {}           # id bene -> {"luogo", "cat", "sezione", "categoria", "quadro"} (EC ed EM)
     x.pc_beni = set()        # beni con almeno una riga P/X/Z (l'agevolazione si estende a tutti i beneficiari del bene)
     x.pc_numero = 0          # EF4 col. 1
     x.pc_dichiarante = None  # {"P": bene, "Z": bene|None, "X": [beni]}
@@ -90,9 +94,6 @@ def leggi_riga(x, d: dict, b: dict, quadro: str, perc: str) -> str | None:
         x.ns.append(f"{perc}.agevolazioni={codice}: agevolazione non supportata in questa versione (supportati P, X, Z"
                     + ("; il codice Y richiede dichiarazione sostitutiva EG9 e regole non coperte dal perimetro" if codice == "Y" else "")
                     + ")")
-        return None
-    if quadro == "EM":
-        x.ns.append(f"{perc}.agevolazioni={codice}: quadro EM (fabbricati tavolari) non supportato per la prima casa")
         return None
     return codice
 
@@ -247,7 +248,7 @@ def sezione_eh(x) -> dict | None:
 
     def immobile(bid: str) -> dict:
         i = x.info_ec[bid]
-        it = i["luogo"]["Italia"]
+        it = i["luogo"].get("Italia", i["luogo"])      # EM: LuogoTavolareType, luogo piatto con gli stessi nomi
         luogo = {"Provincia": i["luogo"]["Provincia"], "Comune": it["ComuneAmministrativo"],
                  "CodiceComune": it["CodiceComune"]}
         if it.get("Indirizzo"):

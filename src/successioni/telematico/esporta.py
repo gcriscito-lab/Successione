@@ -9,7 +9,7 @@ PERIMETRO di questa versione (vedi ``PERIMETRO`` e docs/MATRICE_COPERTURA.md):
 - frontespizio: prima dichiarazione, devoluzione per legge, defunto residente in Italia, dichiarante erede/chiamato
   (codice carica 1) presente nel quadro EA, firma del dichiarante, impegno alla trasmissione dell'intermediario;
 - EA: eredi (tipo 1) e chiamati (tipo 3) persone fisiche, senza rinuncia, rappresentazione o trust;
-- EB: terreni in Italia non tavolari, natura 'T';  EC: fabbricati in Italia non tavolari con rendita;
+- EB: terreni in Italia non tavolari, tutte le nature (R senza valore proprio esclusa);  EC: fabbricati in Italia non tavolari con rendita;
 - ER: cespiti BI, CR, DN, AB;  ED: passivita' attribuite a un solo soggetto del quadro EA;
 - devoluzioni con lo stesso diritto del defunto (valore quota = valore x quota, Fascicolo I p. PDF 24);
 - EE: totali calcolati dalle annotazioni XSD.
@@ -58,10 +58,10 @@ PERIMETRO = {
     "Frontespizio": "prima dichiarazione; devoluzione per legge; defunto residente in Italia; dichiarante con codice "
                     "carica 1 presente in EA; firma; impegno alla trasmissione se TipoFornitore=10",
     "EA": "eredi (1) e chiamati (3), persone fisiche; niente rinuncia, rappresentazione, trust, portatore handicap si",
-    "EB": "terreni in Italia (provincia non tavolare), natura T, con valore",
+    "EB": "terreni in Italia (provincia non tavolare), tutte le nature dell'Allegato 3, con valore",
     "EC": "fabbricati in Italia (provincia non tavolare), con rendita catastale (categorie non F) e valore",
     "ER": "tipi cespite BI, CR, DN, AB con valore; beni non esteri",
-    "EL": "terreni in province tavolari (BZ, TN, GO, TS) natura T; partita tavolare obbligatoria",
+    "EL": "terreni in province tavolari (BZ, TN, GO, TS), tutte le nature, con valore; partita tavolare obbligatoria",
     "EM": "fabbricati in province tavolari (BZ, TN, GO, TS); graffati e determinazione rendita non supportati",
     "EN": "aziende (denominazione, CF, diritto 1/2, valore); immobili aziendali, inventario, beni esteri non supportati; agevolazione Q e riduzioni art. 25 (riduzioni_art25.py)",
     "EP": "aeromobili con valore; beni esteri non supportati; riduzioni art. 25 c. 1 (codici 1-5)",
@@ -910,8 +910,13 @@ class _Export:
         cat = self.catastali(b, "EB")
         natura = self.val(c, b, "natura", lambda v: codice_enum(str(v).upper(), "CodiciNatura_Type"),
                           elemento=el + "/DatiTerreni/DatiTerreni/Natura")
-        if natura and natura != "T":
-            self.ns.append(f"beni[{b['id']}].natura={natura}: solo natura 'T' supportata in questa versione")
+        if natura == "R" and str(b.get("valore") if b.get("valore") is not None else "").strip() in ("", "0"):
+            # XSD: Valore «obbligatorio ... se natura e' diversa da R»; con R senza valore servono il reddito dominicale, almeno un
+            # rigo con natura T e le quote senza valore (annotazioni di QuadroEB, RedditoDominicale e QuotaValore): non ancora gestito
+            self.usa(b, "valore")
+            self.ns.append(f"beni[{b['id']}].valore: fabbricato rurale (natura R) senza un valore proprio, compreso nel valore del "
+                           "terreno: caso non ancora gestito dal programma")
+            return None
         dt: dict = {}
         sup = SUP.attr(self.d, c, b, "superficie")
         self.usa(b, "superficie")
@@ -967,6 +972,8 @@ class _Export:
             return
         beni = {b["id"]: b for b in self.d.get("beni", [])}
         for bid, ec in sorted(self.info_ec.items()):
+            if ec.get("quadro") == "EM":      # diritto di abitazione nel quadro EM non ancora gestito: nessun suggerimento
+                continue
             categ = str(ec.get("categoria") or "")
             if categ[:1] == "A" and categ not in ("A1", "A8", "A9", "A10", "A11") and beni.get(bid) is not None                     and SUP.attr(self.d, "beni", beni[bid], "diritto_abitazione") in (None, ""):
                 self.avv("DIRITTO_ABITAZIONE_DA_VERIFICARE", f"beni[{bid}]", "c'e' un coniuge superstite e un'abitazione: se l'immobile era la "
@@ -1086,8 +1093,8 @@ class _Export:
         self.comune_bene[b["id"]] = luogo.get("Italia", luogo)["CodiceComune"]
         self.diritto_bene[b["id"]] = dir_p
         self.valore_beni[b["id"]] = int(valore)
-        if not tavolare:
-            self.info_ec[b["id"]] = {"luogo": luogo, "cat": cat, "sezione": df.get("SezioneUrbana"), "categoria": categ}
+        self.info_ec[b["id"]] = {"luogo": luogo, "cat": cat, "sezione": df.get("SezioneUrbana"), "categoria": categ,
+                                 "quadro": "EM" if tavolare else "EC"}
         riga = {"Luogo": luogo, "DatiFabbricati": {"DatiCatastali": cat, "DatiFabbricati": df}, "Possesso": poss,
                 "CodiceDiritto_P": dir_p, "Valore": valore}
         self._niente_estero_in_italia(b)
@@ -1927,18 +1934,34 @@ class _Export:
                 return None
         if valore is None:
             return None
-        righe = []
+        righe, arrotondati, somma_qv = [], [], Decimal(0)
         for vp, n, d in sorted(voci, key=lambda v: self.pos_ea[v[0]]):
-            qv = Fraction(int(valore)) * Fraction(n, d)
-            if qv.denominator != 1:
-                self.ns.append(f"{base}: valore quota della passivita' {valore} x {n}/{d} non intero: l'arrotondamento "
-                               "all'unita' di euro (Fascicolo I p. 38) non ha un criterio indicato")
-                return None
+            # 11/12/2026: valore quota non intero (es. 1.000 x 1/3) arrotondato al centesimo come i valori quota dei beni, invece di
+            # bloccare il file: QuotaValore e' cm:DatoVP_Type (centesimi) e l'annotazione ammette uno scostamento della somma dal
+            # valore fino all'1% e non oltre 100 euro. Il Fascicolo (p. 38) dice «arrotondato all'unita' di euro» senza criterio:
+            # vedi docs/regole/dubbio_arrotondamento.md §8
+            cent, esatto = F.frazione_a_centesimi(Fraction(int(valore)) * Fraction(n, d))
+            qv = F.euro_centesimi(cent)
+            somma_qv += cent
+            if not esatto:
+                arrotondati.append(f"{valore} x {n}/{d} = {qv}")
             m, r = self.pos_ea[vp]
             righe.append({"IdentificazioneSoggetto": {"Rigo": str(r), "Modulo": str(m)},
                           "Quota": {"QuotaElementi": {"QuotaNumeratore": str(n), "QuotaDenominatore": str(d)},
-                                    "QuotaValore": F.euro_centesimi(int(qv))}})
-            self.quota_passivo.setdefault(vp, []).append((p["id"], int(qv)))
+                                    "QuotaValore": qv}})
+            self.quota_passivo.setdefault(vp, []).append((p["id"], cent))
+        fonte_qv = (FO.fonte_annotazione(el + "/RipartizioneED/Ripartizione/Quota/QuotaValore") + "; "
+                    + FO.fonte_fasc1(38, "Valore quota"))
+        scarto, tolleranza = abs(somma_qv - Decimal(int(valore))), min(Decimal(int(valore)) / 100, Decimal(100))
+        if scarto > tolleranza:      # solo con importi minimi e molti soggetti: l'arrotondamento al centesimo supera l'1%
+            self.err("REGOLA_QUOTA_VALORE", base + ".ripartizione",
+                     f"la somma dei valori quota arrotondati al centesimo ({F.euro_centesimi(somma_qv)}) si scosta dal valore "
+                     f"della passivita' ({valore}) oltre l'1%: indica una ripartizione con quote esatte al centesimo", fonte_qv)
+            return None
+        if arrotondati:
+            self.avv("ARROTONDAMENTO_VALORE_QUOTA", base + ".ripartizione",
+                     "valori quota della passivita' non esatti al centesimo, arrotondati (ROUND_HALF_UP, scelta implementativa "
+                     "entro la tolleranza dell'annotazione QuotaValore): " + "; ".join(arrotondati), fonte_qv)
         return {"Ripartizione": righe}
 
     def risolvi_progressivi(self, qed: dict | None):

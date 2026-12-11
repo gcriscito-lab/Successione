@@ -132,3 +132,20 @@ sono arrotondate all'unita' di euro con la regola sopra, con l'avviso `ARROTONDA
 proporzionali sono il 2% / 1% dell'imponibile intero, poi arrotondate all'euro. Le somme delle agevolazioni G ed M (EF2, EF3)
 restano bloccanti se non intere: nessun caso provato col componente. Prove: `tests/test_quote_non_intere.py` (caso sintetico
 con tre eredi a 1/3, controllo ufficiale locale positivo, imponibile troncato scartato con 3120).
+
+## 8. Aggiornamento 2026-12-11: valore quota delle passivita' (quadro ED) non intero
+
+**Problema.** Una passivita' ripartita in quote con valore non intero (es. mutuo di 10.000 euro a tre eredi per 1/3) bloccava il
+file: il Fascicolo I (p. PDF 38, «Valore quota ... arrotondato all'unita' di euro») non indica il criterio di arrotondamento.
+
+**Fonti.** `QuotaValore` della ripartizione e' `cm:DatoVP_Type` (al centesimo), come per i beni; l'annotazione di `QuotaValore`
+ammette che la somma dei valori quota si scosti dal valore fino all'1% e comunque non oltre 100 euro. Il calcolo dell'imposta
+legge i valori quota del quadro ED cosi' come sono (QP, sezione 3).
+
+**Decisione implementata** (`esporta.ripartizione_ed`): stessa politica dei valori quota dei beni, cioe' arrotondamento al
+centesimo ROUND_HALF_UP (`formati.frazione_a_centesimi`, scelta implementativa entro la tolleranza), un solo avviso
+`ARROTONDAMENTO_VALORE_QUOTA` per passivita'. Se la somma arrotondata supera la tolleranza (solo importi minimi fra molti
+soggetti, es. 1 euro fra sette) il file non si genera, con il motivo `REGOLA_QUOTA_VALORE`.
+
+**Prova.** `tests/test_casi_bloccati_20261211.py`: mutuo di 10.000, 10.001 e 7 euro a tre eredi per 1/3 (3.333,33; 3.333,67;
+2,33), controllo ufficiale SUC13 2.3.1 eseguito in locale positivo (dati sintetici).

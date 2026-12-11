@@ -1,5 +1,15 @@
 Novità del programma (le più recenti in alto)
 
+11 dicembre 2026 — tre casi frequenti non bloccano più il file telematico
+Il file si genera anche in questi casi. Ogni caso è stato provato con il controllo ufficiale sul PC, su dati di prova.
+- Terreni con natura diversa da «T»: fabbricato in corso di costruzione (C), lotto edificabile (LE), ente urbano (EU), fabbricato
+  rurale (R), bene futuro (F) e porzione di bene futuro (PF), nei quadri EB ed EL. Resta escluso il fabbricato rurale senza un
+  valore proprio, compreso nel valore del terreno: il programma lo dice invece di dare un errore tecnico.
+- Debiti divisi in quote con importo non intero (es. mutuo di 10.000 euro a tre eredi): ogni quota è arrotondata al centesimo
+  (3.333,33), come già per i beni, con un avviso. Prima il file non si generava.
+- Prima casa (P, X, Z) sui fabbricati delle province tavolari (quadro EM): la dichiarazione del quadro EH usa i dati del
+  quadro EM e il menu dell'agevolazione propone P, X e Z anche lì.
+
 11 dicembre 2026 — correzioni dalla prova d'uso di un nuovo studio
 Imposte e file telematico non cambiano.
 - Senza Ghostscript, «Genera albero genealogico dai dati» non dà più «Internal Server Error»: l'albero si crea e si collega al

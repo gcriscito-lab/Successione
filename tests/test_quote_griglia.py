@@ -105,7 +105,7 @@ def test_agevolazioni_guidate_elenca_codici_con_i_quadri(tmp_path):
     sv, pid = _servizio(tmp_path)
     g = sv.agevolazioni_guidate(pid)
     q = {c["valore"]: c["quadri"] for c in g["codici"]}
-    assert q["P"] == ["EC"] and q["X"] == ["EC"] and "EN" in q["Q"] and set(q["F"]) == {"EC", "EM"}
+    assert q["P"] == ["EC", "EM"] and q["X"] == ["EC", "EM"] and "EN" in q["Q"] and set(q["F"]) == {"EC", "EM"}
     casa = next(b for b in g["beni"] if b["bene_id"] == "b_casa0001")
     assert casa["quadro"] == "EC" and {x["persona_id"] for x in casa["beneficiari"]} == {"p_anna0001", "p_luca0001"}
 

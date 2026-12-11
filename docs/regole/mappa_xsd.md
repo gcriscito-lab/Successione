@@ -90,7 +90,7 @@ Il serializzatore (`telematico/modello_xsd.py`) ricava ordine e namespace dallo 
 | QuadroEB/Modulo/Terreni | beni `tipo=terreno` | 2 righi per modulo |
 | Luogo/Provincia, Italia/* | `sup.provincia`, `comune` (o `sup.comune_amministrativo`), `sup.codice_comune` (catastale, Fascicolo I p. PDF 20/28), `sup.codice_comune_amministrativo`, `sup.indirizzo` | province tavolari ed EE: non supportate |
 | DatiTerreni/DatiCatastali | foglio, particella, subalterno | `sezione` non prevista per i terreni -> non supportato |
-| DatiTerreni/DatiTerreni | `sup.superficie {ettari, are, centiare}`, `sup.natura` (solo T), `sup.reddito_dominicale` o, in mancanza, `rendita` (avviso di interpretazione) | |
+| DatiTerreni/DatiTerreni | `sup.superficie {ettari, are, centiare}`, `sup.natura` (tutte le nature; R senza valore proprio escluso), `sup.reddito_dominicale` o, in mancanza, `rendita` (avviso di interpretazione) | |
 | Possesso | `quota_defunto` (numeratore come `n,00` perche' PossessoNumeratore e' DatoVP) | denominatore max 6 cifre |
 | CodiceDiritto_P | `diritto` (CodiciDirittoImmobili_Type; alias da descrizione XSD, es. `proprieta` -> `1`) | |
 | TipologiaTerreno | `sup.tipologia_terreno` (1/2/3) | obbligatoria (annotazione) |

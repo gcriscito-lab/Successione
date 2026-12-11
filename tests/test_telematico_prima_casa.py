@@ -309,14 +309,16 @@ def test_due_z_non_supportati():
     assert any("piu' immobili con agevolazione Z" in s for s in _blocco(d).non_supportato)
 
 
-def test_em_tavolare_non_supportato():
+def test_em_tavolare_non_piu_bloccato():
+    """Dall'11/12/2026 la prima casa nel quadro EM e' gestita: casi completi e controllo ufficiale locale in
+    tests/test_casi_bloccati_20261211.py. Qui senza le dichiarazioni del quadro EH: nessun blocco «quadro EM»."""
     from telematico_casi import caso_tavolare
     d = caso_tavolare()
     _tel(d).setdefault("devoluzioni", {})
     fab = next(v for v in d["devoluzioni"] if v["bene_id"] == "b_fabbtav1")
     _tel(d)["devoluzioni"][fab["id"]] = {"agevolazioni": "P"}
     es = esporta_xml(d, contesto(allegati=ALLEGATI, data_riferimento=date(2025, 9, 1)))
-    assert es.xml is None and any("quadro EM" in s and "prima casa" in s for s in es.non_supportato)
+    assert not any("quadro EM" in s and "prima casa" in s for s in es.non_supportato)
 
 
 def test_richiesta_di_altro_soggetto_senza_allegati_e_incompleta():

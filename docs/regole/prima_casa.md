@@ -13,7 +13,7 @@ Test: `tests/test_telematico_prima_casa.py` (casi in `tests/telematico_casi.py`)
 ## Regole implementate e fonte
 | Regola | Fonte |
 |---|---|
-| P, X, Z solo nella devoluzione dei quadri EC, EM (altrove: errore); EM non supportato | XSD, annotazione `DevoluzioneImmobili_Type/Agevolazioni` |
+| P, X, Z solo nella devoluzione dei quadri EC, EM (altrove: errore); EM gestito dall'11/12/2026 con la Sezione II del quadro EH compilata con i dati del quadro EM (annotazione `ImmobilePrincipale`: «quadro EC o EM») | XSD, annotazione `DevoluzioneImmobili_Type/Agevolazioni` |
 | P: un solo immobile per soggetto; X solo se lo stesso soggetto ha P; una X per categoria C/2, C/6, C/7 | XSD stessa annotazione; Fascicolo I p. 26 («un solo immobile abitativo»), p. 26-27 (pertinenze) |
 | P e Z: casa di abitazione con categoria diversa da A/1, A/8, A/9 (A/1, A/8, A/9: errore; altre categorie diverse da A/2-A/7: non supportato, le fonti non le classificano) | Fascicolo I p. 60, Allegato 2 |
 | X: categoria C/2, C/6 o C/7 | Fascicolo I p. 26-27 |
@@ -35,7 +35,7 @@ tabella esplicita delle fonti): `FlagComuneResidenza`/`FlagComuneAttivita`/`Flag
 Il controllo ufficiale verifica la presenza ma non il significato: va riletta in sede di collaudo.
 
 ## Non supportato (blocca l'esportazione con il motivo)
-Codice Y; Z senza P dello stesso soggetto o di soggetto diverso dal dichiarante; quadro EM (il diritto di abitazione del
-coniuge, `DirittoAbitazione` 1-8, e' coperto: `docs/regole/diritto_abitazione.md`); requisiti per trasferiti all'estero, forze armate, residenti all'estero (altre scelte
+Codice Y; Z senza P dello stesso soggetto o di soggetto diverso dal dichiarante (il diritto di abitazione del
+coniuge, `DirittoAbitazione` 1-8, e' coperto nel quadro EC: `docs/regole/diritto_abitazione.md`; nel quadro EM no); requisiti per trasferiti all'estero, forze armate, residenti all'estero (altre scelte
 di `Opzioni`, `FlagTrasferimentoPrima`, ...); evento eccezionale cod. 1; credito d'imposta (Sezione III); combinazioni
 con altre agevolazioni o riduzioni; piu' comuni (come prima); categorie diverse da A/2-A/7 per P e Z.

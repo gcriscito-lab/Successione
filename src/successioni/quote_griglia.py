@@ -29,11 +29,11 @@ RUOLI_COLONNA = ("erede", "legatario")
 
 def _quadri_per_codice() -> dict[str, tuple[str, ...]]:
     """Quadri in cui l'esportazione supporta ciascun codice (nessuna tabella nuova: si leggono quelle dei moduli).
-    P, X, Z: ``prima_casa.py`` tratta solo il quadro EC (docstring del modulo: «quadro EC (fabbricati non tavolari)»)."""
+    P, X, Z: ``prima_casa.QUADRI`` (EC ed EM)."""
     from .telematico import agevolazioni as AG
     from .telematico import prima_casa as PC
     from .telematico import riduzioni_art25 as RID
-    return {**{c: ("EC",) for c in PC.CODICI}, **RID.QUADRI_SUPPORTATI, **AG.QUADRI_SUPPORTATI}
+    return {**{c: PC.QUADRI for c in PC.CODICI}, **RID.QUADRI_SUPPORTATI, **AG.QUADRI_SUPPORTATI}
 
 
 def _testo_quota(v) -> str:

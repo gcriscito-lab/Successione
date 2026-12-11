@@ -87,7 +87,7 @@ Questa guida spiega, in modo sintetico, come compilare ogni quadro dell'interfac
 **Esempio:** Terreno a Roma, sezione A, foglio 10, particella 20, valore 15000, diritto proprietà.
 
 **Non supportato:**
-- estero (EE), natura diversa da T, bene aziendale, discordanza/passaggi (EI), imposta estera, valore precedenti successioni, agevolazioni/riduzioni.
+- estero (EE), fabbricato rurale (natura R) senza valore proprio, bene aziendale, discordanza/passaggi (EI), imposta estera, valore precedenti successioni, agevolazioni/riduzioni.
 
 ---
 
