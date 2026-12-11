@@ -13,6 +13,7 @@ from . import valori as V
 from .albero_genealogico import AlberoGenealogicoMixin
 from .allegati import AllegatiMixin
 from .elaborati import ElaboratiMixin
+from .eliminazione import EliminazioneMixin
 from .invio_servizio import InvioMixin
 from .visura_servizio import VisuraMixin
 from .quote_griglia import QuoteGrigliaMixin
@@ -74,7 +75,7 @@ PREFISSI = {"persone": "p", "beni": "b", "devoluzioni": "d", "passivita": "ps", 
 
 
 class Servizio(AllegatiMixin, AlberoGenealogicoMixin, ElaboratiMixin, InvioMixin, VisuraMixin, RicevuteCartellaMixin,
-               QuoteGrigliaMixin):
+               QuoteGrigliaMixin, EliminazioneMixin):
     def __init__(self, archivio: Archivio | None = None):
         self.arch = archivio or Archivio()
 

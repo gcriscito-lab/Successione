@@ -681,6 +681,12 @@ def crea_app(servizio: Servizio | None = None, token: str | None = None, porta: 
                                        tipo=b.get("tipo") or None)
 
     @api
+    async def elimina_pratica_api(request):
+        # 11/12/2026: eliminazione definitiva (privacy), solo dall'interfaccia; corpo {"conferma": "<titolo esatto>"}
+        b = await request.json() if (await request.body()) else {}
+        return sv.elimina_pratica(request.path_params["pid"], b.get("conferma"))
+
+    @api
     async def duplica_api(request):
         b = await request.json() if (await request.body()) else {}
         return sv.duplica_pratica(request.path_params["pid"], b.get("titolo"), chiave=b.get("chiave"))
@@ -765,7 +771,7 @@ def crea_app(servizio: Servizio | None = None, token: str | None = None, porta: 
         Route(P + "/controllo-ufficiale", controllo_ufficiale_api, methods=["POST"]),
         Route(P + "/controllo-ufficiale/diagnostico", diagnostico_controllo, methods=["POST"]), Route(P + "/verifica", verifica),
         Route(P + "/allegati", allegati), Route(P + "/allegati", carica, methods=["POST"]),
-        Route(P + "/duplica", duplica_api, methods=["POST"]),
+        Route(P + "/duplica", duplica_api, methods=["POST"]), Route(P + "/elimina", elimina_pratica_api, methods=["POST"]),
         Route(P + "/ricevute/da-cartella", ricevuta_da_cartella_api, methods=["POST"]), Route(P + "/ordina-beni", ordina_beni_api, methods=["POST"]),
         Route(P + "/quote-griglia", quote_griglia_api, methods=["GET", "POST"]), Route(P + "/termine", termine_api),
         Route(P + "/agevolazioni-guidate", agevolazioni_guidate_api, methods=["GET", "POST"]),
