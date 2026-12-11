@@ -62,7 +62,11 @@ def _attendi_sessione(base: Path, proc, secondi=20) -> dict:
     while time.time() < fine:
         p = base / A.NOME_SESSIONE
         if p.exists():
-            s = json.loads(p.read_text(encoding="utf-8"))
+            try:   # 11/12/2026: un file letto mentre veniva scritto non fa fallire la prova, si riprova al giro dopo
+                s = json.loads(p.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                time.sleep(0.2)
+                continue
             try:
                 if _get(f"http://127.0.0.1:{s['porta']}/api/info?t={s['token']}")[0] == 200:
                     return s
@@ -176,6 +180,35 @@ def test_gui_senza_console_come_pythonw(tmp_path):
         assert f"127.0.0.1:{s['porta']}" in log
     finally:
         _ferma_avviatore(p)
+
+
+def test_file_di_sessione_scritto_in_un_passaggio_solo(tmp_path):
+    """Mentre l'avviatore riscrive il file di sessione, chi lo legge trova sempre un JSON completo (mai vuoto o a meta')."""
+    import threading
+    p = tmp_path / A.NOME_SESSIONE
+    A.scrivi_sessione(p, {"porta": 8765, "token": "x" * 32, "pid": 1})
+    errori, fine = [], threading.Event()
+
+    def leggi():
+        while not fine.is_set():
+            try:
+                s = json.loads(p.read_text(encoding="utf-8"))
+                assert set(s) == {"porta", "token", "pid"}
+            except (ValueError, AssertionError) as e:
+                errori.append(repr(e))
+            except OSError:
+                pass   # su Windows la lettura puo' coincidere con la sostituzione: e' un errore di accesso, non un file a meta'
+    t = threading.Thread(target=leggi)
+    t.start()
+    try:
+        for i in range(300):
+            A.scrivi_sessione(p, {"porta": 8765 + i % 20, "token": "y" * (20 + i % 40), "pid": i})
+    finally:
+        fine.set()
+        t.join()
+    assert errori == []
+    assert json.loads(p.read_text(encoding="utf-8"))["pid"] == 299
+    assert not list(tmp_path.glob("*.tmp"))
 
 
 def test_sessione_scaduta_non_blocca_un_nuovo_avvio(tmp_path):

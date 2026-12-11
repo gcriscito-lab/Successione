@@ -162,6 +162,23 @@ def porta_libera(porta: int) -> bool:
             return False
 
 
+def scrivi_sessione(percorso: Path, dati: dict) -> None:
+    """Scrive il file di sessione in un passaggio solo (file temporaneo nella stessa cartella, poi os.replace): chi lo legge
+    trova il contenuto vecchio o quello nuovo, mai un file vuoto o a meta' (11/12/2026). Su Windows la sostituzione puo'
+    fallire per un attimo se un altro processo ha il file aperto in lettura: si riprova brevemente."""
+    tmp = percorso.with_name(f"{percorso.name}.{os.getpid()}.tmp")
+    tmp.write_text(json.dumps(dati), encoding="utf-8")
+    for tentativo in range(20):
+        try:
+            os.replace(tmp, percorso)
+            return
+        except PermissionError:
+            if tentativo == 19:
+                tmp.unlink(missing_ok=True)
+                raise
+            time.sleep(0.05)
+
+
 def sessione_attiva(base: Path) -> dict | None:
     p = base / NOME_SESSIONE
     try:
@@ -202,8 +219,7 @@ def avvia_gui(porta: int | None, apri_browser: bool) -> int:
     app = crea_app(token=token, porta=porta)
     url = f"http://127.0.0.1:{porta}/?t={token}"
     sess = base / NOME_SESSIONE
-    sess.write_text(json.dumps({"porta": porta, "token": token, "pid": os.getpid(),
-                                "avviata": time.strftime("%Y-%m-%dT%H:%M:%S")}), encoding="utf-8")
+    scrivi_sessione(sess, {"porta": porta, "token": token, "pid": os.getpid(), "avviata": time.strftime("%Y-%m-%dT%H:%M:%S")})
     print(f"Successioni: {url}")
     print(f"Archivio: {base}")
     print("Lasciare aperta questa finestra durante il lavoro; chiuderla termina il programma (i dati sono gia' salvati).")
