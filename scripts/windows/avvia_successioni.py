@@ -276,6 +276,21 @@ def avvia_gui(porta: int | None, apertura: str = "finestra") -> int:
         esito = BK.automatico_se_serve(Archivio(base), "avvio", eta_minima_s=20 * 3600)
         print("Copia di sicurezza all'avvio: " + (esito.get("nome") or esito.get("motivo") or esito.get("errore") or "-"))
     threading.Thread(target=_copia_avvio, daemon=True).start()
+
+    # 0.6: stato delle pratiche per la pagina iniziale calcolato mentre la finestra si apre (cruscotto: salvato nell'archivio,
+    # ricalcolato solo per le pratiche cambiate o, se da lavorare, per il nuovo giorno). La pagina iniziale aspetta la fine di
+    # questo calcolo invece di rifarlo; un errore non blocca nulla.
+    def _prepara_pagina_iniziale():
+        try:
+            from successioni import cruscotto
+            from successioni.archivio import Archivio
+            from successioni.servizio import Servizio
+            t0 = time.monotonic()
+            n = cruscotto.cruscotto(Servizio(Archivio(base)), tutte=True)["totale"]
+            print(f"Stato di {n} pratiche preparato in {time.monotonic() - t0:.1f} s")
+        except Exception as e:                       # solo una scorciatoia: la pagina iniziale lo calcola comunque
+            print(f"Stato delle pratiche non preparato all'avvio: {type(e).__name__}: {e}")
+    threading.Thread(target=_prepara_pagina_iniziale, daemon=True, name="prepara-pagina-iniziale").start()
     url = f"http://127.0.0.1:{porta}/?t={token}"
     sess = base / NOME_SESSIONE
     dati_sessione = {"porta": porta, "token": token, "pid": os.getpid(), "avviata": time.strftime("%Y-%m-%dT%H:%M:%S"),

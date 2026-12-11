@@ -5,14 +5,25 @@ Usa solo gli stati gia' calcolati dal programma (verifica, elaborati, esportazio
 Il termine e' di dodici mesi dalla decorrenza indicata nel frontespizio (``presentatore.data_decorrenza``, se presente e non
 anteriore al decesso) oppure, in mancanza, dalla data del decesso, come la pagina iniziale.
 
-Lo stato si calcola per TUTTE le pratiche (operazione leggera) e solo dopo si scelgono le piu' urgenti da mostrare: una
-pratica ferma da tempo ma vicina al termine non sparisce. Il motivo che impedisce di generare il file (operazione piu'
-costosa: una generazione di prova senza salvare nulla) si calcola solo per le pratiche mostrate.
+Lo stato si calcola per TUTTE le pratiche e solo dopo si scelgono le piu' urgenti da mostrare: una pratica ferma da tempo
+ma vicina al termine non sparisce. Il motivo che impedisce di generare il file (operazione piu' costosa: una generazione di
+prova senza salvare nulla) si calcola solo per le pratiche mostrate.
+
+Versione 0.6 (11/12/2026): lo stato di ogni pratica (circa 0,2 s: verifica dei dati e stato degli elaborati) si salva nella
+tabella ``stato_pratiche`` e si ricalcola solo quando cambia cio' da cui dipende (``_impronte``: revisione dei dati,
+lavorazioni come file, controlli, copie, invii e ricevute, allegati; versione del programma e delle regole). Per le pratiche
+ancora da lavorare vale anche il giorno: verifica ed esportazione guardano la data di oggi (termine superato, date future).
+Le pratiche completate o archiviate non dipendono dal giorno. Il termine si ricalcola sempre.
 """
 from __future__ import annotations
 
+import hashlib
+import json
 import re
+import sqlite3
+import threading
 from datetime import date
+from pathlib import Path
 
 TAPPE = ("dati", "file", "controllo", "invio", "ricevute")
 NOMI = {"dati": "Dati", "file": "File", "controllo": "Controllo", "invio": "Invio", "ricevute": "Ricevute"}
@@ -213,6 +224,8 @@ def stato_pratica(sv, p: dict, oggi: date) -> dict:
         except Exception:
             pass
     corrente = next((t for t in TAPPE if not fatto[t]), None)
+    out["_decorrenza"] = _decorrenza_sicura(dati)
+    out["cerca"] = testo_ricerca(dati)
     out["tappe"] = {t: ("fatto" if fatto[t] else "corrente" if t == corrente else "da_fare") for t in TAPPE}
     out["completata"] = corrente is None
     if corrente == "dati":
@@ -224,7 +237,7 @@ def stato_pratica(sv, p: dict, oggi: date) -> dict:
     elif corrente == "file":
         # il motivo bloccante si calcola dopo, solo per le pratiche mostrate (cruscotto)
         out["azione"] = {"testo": "Genera il file telematico", "dove": {"sel": "FILE"}}
-        out["_file"] = (dati, ex)
+        out["_file_export"] = ex
     elif corrente == "controllo":
         testo = ("Carica l'esito del controllo eseguito a mano" if ct.get("stato_job") == "attesa_diagnostico"
                  else "Controllo ufficiale con rilievi: correggi e ripeti" if ct.get("stato") == "negativo"
@@ -243,27 +256,153 @@ def stato_pratica(sv, p: dict, oggi: date) -> dict:
     return out
 
 
-def _completa_file(sv, v: dict) -> None:
-    dati, ex = v.pop("_file", (None, None))
-    if dati is not None:
-        v["azione"] = _azione_file(sv, v["pratica_id"], dati, ex)
-        if v["azione"].get("livello") == "problema":
-            v["tappe"]["file"] = "problema"
+def _completa_file(sv, v: dict) -> bool:
+    """Motivo per cui il file non si genera, per una pratica ferma alla tappa «file»; True se l'ha calcolato ora."""
+    if "_file_export" not in v:
+        return False
+    ex = v.pop("_file_export")
+    dati = sv.leggi(v["pratica_id"])["dati"]
+    v["azione"] = _azione_file(sv, v["pratica_id"], dati, ex)
+    if v["azione"].get("livello") == "problema":
+        v["tappe"]["file"] = "problema"
+    return True
+
+
+def _decorrenza_sicura(dati: dict) -> str | None:
+    try:
+        return _decorrenza(dati)
+    except Exception:
+        return None
+
+
+def testo_ricerca(dati: dict) -> str:
+    """Testo per la ricerca della pagina iniziale (0.6): cognome, nome e codice fiscale di ogni persona della pratica (defunto,
+    eredi e altri soggetti), in minuscolo e separati da spazi."""
+    parti = []
+    for x in dati.get("persone") or []:
+        if isinstance(x, dict):
+            parti += [str(x.get(k) or "").strip() for k in ("cognome", "nome", "codice_fiscale")]
+    return " ".join(s for s in parti if s).lower()
+
+
+#: Formato di cio' che si salva in ``stato_pratiche``: cambiarlo quando cambia cio' che ``stato_pratica`` restituisce, cosi'
+#: gli stati salvati da una versione precedente si ricalcolano.
+FORMATO_STATO = "1"
+_BLOCCHI: dict[str, threading.Lock] = {}
+_BLOCCHI_GUARDIA = threading.Lock()
+
+
+def _blocco(sv) -> threading.Lock:
+    """Un calcolo alla volta per archivio (pagina iniziale ed eventuale preparazione all'avvio): il secondo aspetta e trova
+    gli stati gia' salvati, invece di rifare lo stesso lavoro."""
+    k = str(Path(sv.arch.db_path).resolve())
+    with _BLOCCHI_GUARDIA:
+        return _BLOCCHI.setdefault(k, threading.Lock())
+
+
+def _globale() -> str:
+    from . import __version__
+    from .versioni import VERSIONE_REGOLE
+    return f"{FORMATO_STATO}|{__version__}|{VERSIONE_REGOLE}"
+
+
+def _impronte(c) -> dict[str, str]:
+    """Impronta, per pratica, di cio' da cui dipende il suo stato: revisione dei dati; lavorazioni (file, controlli, stampe,
+    copie, invii, ricevute, visure: stato, risultato, errore, ora); allegati. Una lettura per tabella. Tutte le lavorazioni di
+    una pratica portano il suo id (anche quelle degli adattatori, per esempio il controllo ufficiale)."""
+    acc: dict[str, "hashlib._Hash"] = {}
+
+    def agg(pid, *parti):
+        h = acc.get(pid)
+        if h is None:
+            h = acc[pid] = hashlib.sha256()
+        h.update("\x1f".join("" if x is None else str(x) for x in parti).encode("utf-8") + b"\x1e")
+    for r in c.execute("SELECT id, revisione FROM pratiche"):
+        agg(r[0], "p", r[1])
+    for r in c.execute("SELECT pratica_id, id, tipo, stato, risultato, errore, aggiornato FROM job WHERE pratica_id IS NOT NULL "
+                       "ORDER BY pratica_id, id"):
+        agg(*r[:1], "j", *r[1:])
+    for r in c.execute("SELECT pratica_id, id, sha256, ruolo, origine_id, tipo_eg, finalita, persona_id, ts FROM allegati "
+                       "ORDER BY pratica_id, id"):
+        agg(*r[:1], "a", *r[1:])
+    return {k: h.hexdigest() for k, h in acc.items()}
+
+
+def _salva_stati(sv, nuovi: dict[str, tuple[str, dict]]) -> None:
+    """Salva gli stati calcolati. E' solo una scorciatoia: se l'archivio e' occupato (o in sola consultazione) si rinuncia."""
+    if not nuovi:
+        return
+    from .errori import ora
+    try:
+        with sv.arch.transazione() as c:
+            presenti = {r[0] for r in c.execute("SELECT id FROM pratiche")}
+            c.executemany("INSERT OR REPLACE INTO stato_pratiche VALUES(?,?,?,?)",
+                          [(pid, chiave, json.dumps({k: x for k, x in v.items() if k != "_chiave"}, ensure_ascii=False), ora())
+                           for pid, (chiave, v) in nuovi.items() if pid in presenti])
+    except sqlite3.Error:
+        pass
+
+
+def _stati(sv, elenco: list[dict], oggi: date, limite: int, salvare: bool = True) -> list[dict]:
+    """Stato di ogni pratica dell'elenco: quello salvato se ancora valido, altrimenti calcolato (e salvato se ``salvare``).
+    Restituisce voci con i campi interni («_...»), ordinate: da lavorare per termine, poi completate, poi archiviate."""
+    impronte, salvati = {}, {}
+    if salvare:
+        with sv.arch.lettura() as c:
+            impronte = _impronte(c)
+            salvati = {r[0]: (r[1], r[2]) for r in c.execute("SELECT pratica_id, chiave, stato FROM stato_pratiche")}
+    glob, giorno = _globale(), oggi.isoformat()
+    voci, nuovi = [], {}
+    for p in elenco:
+        chiave = glob + "|" + impronte.get(p["id"], "")
+        v = None
+        s = salvati.get(p["id"])
+        if s is not None and s[0] == chiave:
+            try:
+                v = json.loads(s[1])
+            except ValueError:
+                v = None
+            if v is not None and not (v.get("completata") or p.get("archiviata") or v.get("_giorno") == giorno):
+                v = None                                  # da lavorare: vale solo per il giorno in cui e' stato calcolato
+        if v is None:
+            v = stato_pratica(sv, p, oggi)
+            v["_giorno"] = giorno
+            if not v.get("errore"):                       # un errore puo' essere passeggero (archivio occupato): non si salva
+                nuovi[p["id"]] = (chiave, v)
+        v.update(pratica_id=p["id"], titolo=p["titolo"], aggiornata=p.get("aggiornata"), archiviata=p.get("archiviata"),
+                 termine=_termine(p.get("data_decesso"), oggi, v.get("_decorrenza")))
+        v["_chiave"] = chiave
+        voci.append(v)
+    # prima le pratiche da lavorare con il termine piu' vicino; poi le complete; in fondo le archiviate. La scelta delle
+    # pratiche per cui calcolare il motivo del file avviene DOPO l'ordinamento.
+    voci.sort(key=lambda v: (bool(v.get("archiviata")), bool(v.get("completata")), (v["termine"] or {}).get("giorni", 10**6)))
+    for v in voci[:limite]:
+        if not v.get("archiviata") and _completa_file(sv, v) and not v.get("errore"):
+            nuovi[v["pratica_id"]] = (v["_chiave"], v)
+    if salvare:
+        _salva_stati(sv, nuovi)
+    return voci
+
+
+def _pubblica(v: dict) -> dict:
+    """Voce per l'interfaccia: senza i campi interni; se il motivo del file non e' stato calcolato, un invito ad aprirla."""
+    out = {k: x for k, x in v.items() if not k.startswith("_")}
+    if "_file_export" in v:
+        out["azione"] = {"testo": "Apri la pratica e verifica se il file telematico si puo' generare", "dove": {"sel": "FILE"}}
+    return out
 
 
 def cruscotto(sv, limite: int = 12, oggi: date | None = None, tutte: bool = False) -> dict:
     """Stato delle pratiche, le piu' urgenti prima. ``tutte``: la pagina iniziale mostra ogni pratica in un solo elenco; il motivo
-    preciso per cui il file non si genera (calcolo piu' costoso) resta solo per le prime ``limite``."""
+    preciso per cui il file non si genera (calcolo piu' costoso) resta solo per le prime ``limite``. Ogni voce ha anche
+    ``cerca`` (testo per la ricerca: nomi e codici fiscali delle persone) e ``archiviata`` (data o None)."""
     oggi = oggi or date.today()
-    voci = [stato_pratica(sv, p, oggi) for p in sv.elenca()]
-    # prima le pratiche da lavorare con il termine piu' vicino; in fondo quelle complete. La scelta avviene DOPO l'ordinamento
-    voci.sort(key=lambda v: (bool(v.get("completata")), (v["termine"] or {}).get("giorni", 10**6)))
+    if getattr(sv, "arch", None) is None:          # servizio ridotto (prove): niente stati salvati
+        voci = [_pubblica(v) for v in _stati(sv, sv.elenca(), oggi, limite, salvare=False)]
+    else:
+        with _blocco(sv), sv.arch.sessione_letture():
+            voci = [_pubblica(v) for v in _stati(sv, sv.elenca(), oggi, limite)]
     mostrate, nascoste = voci[:limite], voci[limite:]
-    for v in mostrate:
-        _completa_file(sv, v)
-    for v in nascoste:
-        if v.pop("_file", None) is not None:
-            v["azione"] = {"testo": "Apri la pratica e verifica se il file telematico si puo' generare", "dove": {"sel": "FILE"}}
     if tutte:
         mostrate, nascoste = voci, []
     return {"oggi": oggi.isoformat(), "tappe": [{"id": t, "nome": NOMI[t]} for t in TAPPE], "pratiche": mostrate,

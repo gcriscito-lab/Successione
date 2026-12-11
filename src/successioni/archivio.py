@@ -54,6 +54,23 @@ CREATE TABLE IF NOT EXISTS job(
   input TEXT, risultato TEXT, errore TEXT, creato TEXT NOT NULL, aggiornato TEXT NOT NULL);
 """
 
+#: Tabelle aggiunte nella versione 0.6 (11/12/2026) SENZA cambiare SCHEMA_VERSIONE: non toccano il formato dei dati esistenti,
+#: un programma 0.5 le ignora (si puo' tornare indietro senza ripristinare copie) e la cancellazione di una pratica le svuota da
+#: sola (ON DELETE CASCADE, anche con il codice di eliminazione della 0.5). Si creano all'apertura se mancano.
+#: - ``pratiche_archiviate``: pratiche messe da parte dal professionista (pagina iniziale); non e' un dato della dichiarazione:
+#:   archiviare non crea revisioni e non rende superati file, controlli o invii.
+#: - ``stato_pratiche``: stato della pagina iniziale gia' calcolato (``cruscotto``), con la chiave di cio' da cui dipende;
+#:   solo una scorciatoia, si puo' svuotare in ogni momento.
+DDL_AGGIUNTIVE = """
+CREATE TABLE IF NOT EXISTS pratiche_archiviate(
+  pratica_id TEXT PRIMARY KEY REFERENCES pratiche(id) ON DELETE CASCADE, ts TEXT NOT NULL, autore TEXT NOT NULL,
+  canale TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS stato_pratiche(
+  pratica_id TEXT PRIMARY KEY REFERENCES pratiche(id) ON DELETE CASCADE, chiave TEXT NOT NULL, stato TEXT NOT NULL,
+  ts TEXT NOT NULL);
+"""
+TABELLE_AGGIUNTIVE = ("pratiche_archiviate", "stato_pratiche")
+
 
 def cartella_dati() -> Path:
     env = os.environ.get("SUCCESSIONI_DATA")
@@ -144,10 +161,27 @@ class Archivio:
             v = c.execute("PRAGMA user_version").fetchone()[0]
             if v > SCHEMA_VERSIONE:
                 raise RuntimeError(f"archivio creato da una versione piu' recente (schema {v})")
+            self._crea_aggiuntive(c)
         finally:
             c.close()
         if v < SCHEMA_VERSIONE:
             self._aggiorna_schema(v)
+
+    @staticmethod
+    def _crea_aggiuntive(c: sqlite3.Connection) -> None:
+        """Crea le tabelle di ``DDL_AGGIUNTIVE`` che mancano (archivi delle versioni fino alla 0.5). Prima si guarda se ci sono:
+        il lock di scrittura serve solo la prima volta."""
+        presenti = {r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        if set(TABELLE_AGGIUNTIVE) <= presenti:
+            return
+        c.execute("BEGIN IMMEDIATE")
+        try:
+            for stmt in filter(None, (s.strip() for s in DDL_AGGIUNTIVE.split(";"))):
+                c.execute(stmt)
+        except BaseException:
+            c.execute("ROLLBACK")
+            raise
+        c.execute("COMMIT")
 
     def _aggiorna_schema(self, v_iniziale: int) -> None:
         """Porta un archivio di una versione precedente a SCHEMA_VERSIONE con i passi di MIGRAZIONI. Prima una copia di

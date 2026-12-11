@@ -137,9 +137,31 @@ class Servizio(AllegatiMixin, AlberoGenealogicoMixin, ElaboratiMixin, InvioMixin
                 return None
             v = p.get("data_decesso")
             return v if isinstance(v, str) else None
+        # «archiviata» (0.6): data in cui il professionista l'ha messa da parte, altrimenti None (tabella pratiche_archiviate)
         with self.arch.lettura() as c:
-            return [{**{k: r[k] for k in ("id", "titolo", "creata", "aggiornata", "revisione")}, "data_decesso": decesso(r["dati"])}
-                    for r in c.execute("SELECT id, titolo, creata, aggiornata, revisione, dati FROM pratiche ORDER BY aggiornata DESC")]
+            return [{**{k: r[k] for k in ("id", "titolo", "creata", "aggiornata", "revisione")}, "data_decesso": decesso(r["dati"]),
+                     "archiviata": r["archiviata"]}
+                    for r in c.execute("SELECT p.id, p.titolo, p.creata, p.aggiornata, p.revisione, p.dati, a.ts AS archiviata "
+                                       "FROM pratiche p LEFT JOIN pratiche_archiviate a ON a.pratica_id = p.id "
+                                       "ORDER BY p.aggiornata DESC")]
+
+    def archivia_pratica(self, pratica_id: str, archiviata: bool = True, *, autore="utente", canale="gui") -> dict:
+        """Mette da parte una pratica (pagina iniziale, filtro «Archiviate») o la riporta fra le altre (``archiviata=False``).
+
+        Non e' un dato della dichiarazione: nessuna revisione nuova, file, controlli e invii restano validi, la pratica resta
+        modificabile. Ripetere la stessa richiesta non cambia nulla (la data resta quella della prima archiviazione)."""
+        self._canale(canale)
+        if not isinstance(archiviata, bool):
+            raise DatiNonValidi("«archiviata» deve essere vero o falso")
+        with self.arch.transazione() as c:
+            if not c.execute("SELECT 1 FROM pratiche WHERE id=?", (pratica_id,)).fetchone():
+                raise NonTrovato("pratica inesistente", pratica_id=pratica_id)
+            if archiviata:
+                c.execute("INSERT OR IGNORE INTO pratiche_archiviate VALUES(?,?,?,?)", (pratica_id, ora(), autore, canale))
+            else:
+                c.execute("DELETE FROM pratiche_archiviate WHERE pratica_id=?", (pratica_id,))
+            r = c.execute("SELECT ts FROM pratiche_archiviate WHERE pratica_id=?", (pratica_id,)).fetchone()
+        return {"pratica_id": pratica_id, "archiviata": r["ts"] if r else None}
 
     def leggi(self, pratica_id: str, revisione: int | None = None) -> dict:
         with self.arch.lettura() as c:
