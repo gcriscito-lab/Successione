@@ -19,6 +19,8 @@ SCHEMA_VERSIONE = 1
 #: (anche il JSON delle pratiche in ``pratiche.dati`` e ``revisioni.dati``) alla versione successiva, dentro la transazione
 #: aperta da ``Archivio._aggiorna_schema``. Prima si fa una copia di sicurezza; un errore annulla tutto. Quando cambia il
 #: formato dei dati: aumentare SCHEMA_VERSIONE e aggiungere qui il passo (con una prova in tests/test_migrazioni.py).
+#: Nei passi usare SOLO ``c.execute``/``c.executemany``, MAI ``c.executescript``: fa un COMMIT implicito e la transazione unica
+#: non c'e' piu' (aggiornamento a meta'); ``_aggiorna_schema`` lo riconosce e lo segnala indicando la copia di sicurezza.
 MIGRAZIONI: dict = {}
 
 
@@ -153,7 +155,16 @@ class Archivio:
         IMMEDIATE, rileggendo la versione sotto il lock (GUI e MCP possono aprire l'archivio insieme). Un errore annulla tutto:
         l'archivio resta alla versione di partenza e il messaggio indica la copia."""
         from . import backup_archivio as BK
-        copia = BK.crea(self, f"prima-migrazione-{v_iniziale}-{SCHEMA_VERSIONE}", versione=v_iniziale)
+        from .errori import DatiNonValidi
+        # Nome della copia diverso per processo (pid): GUI e server MCP possono aprire insieme l'archivio subito dopo un
+        # aggiornamento del programma. Se la copia non riesce perche' nel frattempo un altro processo ha gia' aggiornato
+        # (la copia non e' piu' alla versione di partenza), si prosegue: c'e' gia' la sua copia (revisione 11/12/2026).
+        try:
+            copia = BK.crea(self, f"prima-migrazione-{v_iniziale}-{SCHEMA_VERSIONE}-p{os.getpid()}", versione=v_iniziale)
+        except DatiNonValidi:
+            if versione_db(self.db_path) >= SCHEMA_VERSIONE:
+                return
+            raise
         c = self._apri()
         try:
             c.execute("BEGIN IMMEDIATE")
@@ -164,12 +175,18 @@ class Archivio:
                     if passo is None:
                         raise RuntimeError(f"manca il passo di aggiornamento dallo schema {v}")
                     passo(c)
+                    if not c.in_transaction:
+                        raise RuntimeError(f"il passo di aggiornamento dallo schema {v} ha chiuso la transazione (executescript "
+                                           "o COMMIT esplicito): parte delle modifiche potrebbe essere gia' registrata")
                     v += 1
                     c.execute(f"PRAGMA user_version={v}")
             except BaseException as e:
-                c.execute("ROLLBACK")
-                raise RuntimeError(f"aggiornamento dell'archivio non riuscito ({e}): archivio non modificato, copia di "
-                                   f"sicurezza in {copia['percorso']}") from e
+                parziale = not c.in_transaction
+                if c.in_transaction:
+                    c.execute("ROLLBACK")
+                stato = ("archivio forse aggiornato solo in parte: ripristinare la copia di sicurezza" if parziale
+                         else "archivio non modificato, copia di sicurezza")
+                raise RuntimeError(f"aggiornamento dell'archivio non riuscito ({e}): {stato} in {copia['percorso']}") from e
             c.execute("COMMIT")
         finally:
             c.close()

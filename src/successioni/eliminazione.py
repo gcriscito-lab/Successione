@@ -11,6 +11,11 @@ Protezioni:
   prima registrato, altrimenti si perderebbe la traccia di una dichiarazione forse gia' trasmessa;
 - prima si fa una copia di sicurezza dell'archivio (``backup_archivio.crea``): un errore si recupera da li'. La pratica resta
   quindi nelle copie di sicurezza esistenti finche' non vengono eliminate: lo dice il risultato.
+- il controllo sull'invio non concluso si ripete DENTRO la transazione che cancella: la copia dura secondi e nel frattempo un
+  altro processo (Claude, ``invio_prepara``) puo' aprire un tentativo d'invio per la stessa pratica;
+- i file del deposito si cancellano solo DOPO il COMMIT, in una seconda transazione che blocca le altre scritture mentre verifica
+  che nessuno li usi: se il COMMIT fallisce la pratica resta intera, documenti compresi (al peggio resta un file orfano, innocuo).
+(Revisione indipendente dell'11/12/2026.)
 Solo interfaccia: non e' esposta al server MCP.
 """
 from __future__ import annotations
@@ -46,24 +51,50 @@ def _impronte(testo: str | None) -> set[str]:
 
 
 class EliminazioneMixin:
+    @staticmethod
+    def _blocca_se_invio_aperto(c, pratica_id: str) -> None:
+        from .collegamenti import invio as INV
+        aperti = [dict(r) for r in c.execute(
+            "SELECT id, stato FROM job WHERE pratica_id=? AND tipo=?", (pratica_id, INV.TIPO_TENTATIVO))
+            if r["stato"] in STATI_INVIO_APERTI]
+        if aperti:
+            raise DatiNonValidi("c'e' un invio non concluso per questa pratica: registra prima l'esito (protocollo, file .esi o "
+                                "invio non avvenuto) in «File e invio», poi elimina", tentativi=[a["id"] for a in aperti])
+
+    def anteprima_eliminazione(self, pratica_id: str) -> dict:
+        """Cosa si perderebbe eliminando la pratica, da mostrare PRIMA della conferma (revisione 11/12/2026). Se la pratica
+        risulta trasmessa (tentativo «trasmesso», copia «trasmessa» o ricevuta SUC13 acquisita) l'eliminazione cancella anche
+        protocollo, ricevute e copia d'invio conservata: ``avviso`` lo dice. ``invio_non_concluso``: l'eliminazione sarebbe
+        rifiutata finche' non si registra l'esito."""
+        from .collegamenti import invio as INV
+        p = self.leggi(pratica_id)
+        with self.arch.lettura() as c:
+            job = [dict(r) for r in c.execute("SELECT id, tipo, stato FROM job WHERE pratica_id=?", (pratica_id,))]
+            n_allegati = c.execute("SELECT COUNT(*) FROM allegati WHERE pratica_id=?", (pratica_id,)).fetchone()[0]
+        prove = {"tentativi_trasmessi": sum(1 for j in job if j["tipo"] == INV.TIPO_TENTATIVO and j["stato"] == INV.TRASMESSO),
+                 "copie_trasmesse": sum(1 for j in job if j["tipo"] == INV.TIPO_COPIA and j["stato"] == INV.TRASMESSA),
+                 "ricevute": sum(1 for j in job if j["tipo"] == INV.TIPO_RICEVUTA)}
+        aperti = [j["id"] for j in job if j["tipo"] == INV.TIPO_TENTATIVO and j["stato"] in STATI_INVIO_APERTI]
+        avviso = None
+        if any(prove.values()):
+            avviso = ("La pratica risulta trasmessa: eliminandola si cancellano anche il protocollo, le ricevute e la copia "
+                      "d'invio conservata. Restano solo nelle copie di sicurezza, finche' non le elimini.")
+        return {"pratica_id": pratica_id, "titolo": p["titolo"], "allegati": n_allegati, "lavorazioni": len(job),
+                "prove_di_invio": prove, "invio_non_concluso": aperti, "avviso": avviso}
+
     def elimina_pratica(self, pratica_id: str, conferma: str, *, canale: str = "gui", backup: bool = True) -> dict:
         p = self.leggi(pratica_id)
         if not isinstance(conferma, str) or conferma.strip() != str(p["titolo"]).strip():
             raise DatiNonValidi("per eliminare la pratica scrivi esattamente il suo titolo", titolo_atteso=p["titolo"])
-        from .collegamenti import invio as INV
         with self.arch.lettura() as c:
-            aperti = [dict(r) for r in c.execute(
-                "SELECT id, stato FROM job WHERE pratica_id=? AND tipo=?", (pratica_id, INV.TIPO_TENTATIVO))
-                if r["stato"] in STATI_INVIO_APERTI]
-        if aperti:
-            raise DatiNonValidi("c'e' un invio non concluso per questa pratica: registra prima l'esito (protocollo, file .esi o "
-                                "invio non avvenuto) in «File e invio», poi elimina", tentativi=[a["id"] for a in aperti])
+            self._blocca_se_invio_aperto(c, pratica_id)      # subito, prima di una copia che puo' durare
         copia = None
         if backup:
             from . import backup_archivio as BK
             copia = BK.crea(self.arch, "prima-di-eliminare")
         file_cancellati = 0
         with self.arch.transazione() as c:
+            self._blocca_se_invio_aperto(c, pratica_id)      # di nuovo, sotto il blocco di scrittura: vale questo
             allegati = [dict(r) for r in c.execute("SELECT * FROM allegati WHERE pratica_id=?", (pratica_id,))]
             job = [dict(r) for r in c.execute("SELECT id, input, risultato, errore FROM job WHERE pratica_id=?", (pratica_id,))]
             impronte = {a["sha256"]: a["percorso"] for a in allegati}
@@ -75,6 +106,9 @@ class EliminazioneMixin:
             c.execute("DELETE FROM richieste WHERE pratica_id=?", (pratica_id,))
             c.execute("DELETE FROM revisioni WHERE pratica_id=?", (pratica_id,))
             c.execute("DELETE FROM pratiche WHERE id=?", (pratica_id,))
+        # righe cancellate e registrate (COMMIT riuscito): ora i file non piu' usati. La transazione tiene fermi gli altri
+        # scrittori mentre si verifica che nessun allegato o lavorazione li usi.
+        with self.arch.transazione() as c:
             for h, percorso in impronte.items():
                 if self._impronta_in_uso(c, h):
                     continue                       # serve ancora a un'altra pratica (stesso documento in due pratiche)

@@ -99,3 +99,51 @@ def test_copia_automatica_all_avvio_una_volta_al_giorno(tmp_path):
     primo = BK.automatico_se_serve(arch, "avvio", eta_minima_s=20 * 3600)
     secondo = BK.automatico_se_serve(arch, "avvio", eta_minima_s=20 * 3600)
     assert primo["eseguito"] is True and secondo["eseguito"] is False and secondo["motivo"] == "backup automatico recente"
+
+
+# ---------------------------------------------------------------- revisione indipendente 11/12/2026 (altra sessione)
+def test_copia_fallita_perche_un_altro_processo_ha_gia_aggiornato(tmp_path, monkeypatch):
+    """GUI e server MCP aprono insieme l'archivio subito dopo un aggiornamento del programma: il secondo trova la versione
+    vecchia, ma mentre fa la copia il primo ha gia' aggiornato (la copia non e' piu' alla versione di partenza, oppure ha lo
+    stesso nome). Non deve fallire: rilegge la versione e prosegue."""
+    base = tmp_path / "dati"
+    sv = Servizio(AR.Archivio(base))
+    pid = sv.crea_pratica("Successione prova")["pratica_id"]
+    AR.chiudi_connessioni(base)
+    _versione_2(monkeypatch)
+
+    def crea_mentre_l_altro_aggiorna(arch, *a, **k):
+        con = sqlite3.connect(base / "archivio.sqlite3")          # l'altro processo: aggiorna e registra
+        with con:
+            _passo_1_2(con)
+            con.execute("PRAGMA user_version=2")
+        con.close()
+        from successioni.errori import DatiNonValidi
+        raise DatiNonValidi("backup gia' esistente con lo stesso nome: riprova fra un secondo")
+    monkeypatch.setattr(BK, "crea", crea_mentre_l_altro_aggiorna)
+    sv2 = Servizio(AR.Archivio(base))
+    assert _user_version(base) == 2 and sv2.leggi(pid)["dati"]["opzioni"]["formato_prova"] == 2
+
+
+def test_copie_prima_della_migrazione_con_nome_diverso_per_processo(tmp_path, monkeypatch):
+    import os
+    base = tmp_path / "dati"
+    Servizio(AR.Archivio(base)).crea_pratica("Successione prova")
+    AR.chiudi_connessioni(base)
+    _versione_2(monkeypatch)
+    sv2 = Servizio(AR.Archivio(base))
+    nomi = [b["nome"] for b in BK.elenco(sv2.arch) if "prima-migrazione" in b["nome"]]
+    assert len(nomi) == 1 and nomi[0].endswith(f"-p{os.getpid()}")
+
+
+def test_passo_con_executescript_segnalato_senza_nascondere_l_errore(tmp_path, monkeypatch):
+    """executescript fa un COMMIT implicito: la transazione unica non c'e' piu'. L'errore deve dirlo (e indicare la copia),
+    non diventare «cannot rollback - no transaction is active»."""
+    base = tmp_path / "dati"
+    Servizio(AR.Archivio(base)).crea_pratica("Successione prova")
+    AR.chiudi_connessioni(base)
+    _versione_2(monkeypatch, passo=lambda c: c.executescript("CREATE TABLE prova_passo(x);"))
+    with pytest.raises(RuntimeError) as e:
+        AR.Archivio(base)
+    msg = str(e.value)
+    assert "executescript" in msg and "copia di sicurezza" in msg and "cannot rollback" not in msg

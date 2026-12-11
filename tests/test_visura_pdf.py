@@ -190,6 +190,12 @@ def test_superficie_ha_are_ca_dalle_cifre_unite():
     assert S("12345") == {"ettari": 1, "are": 23, "centiare": 45}
     assert S("1 23 45") == {"ettari": 1, "are": 23, "centiare": 45}
     assert S("") is None and S("0") is None and S("n.d.") is None and S(None) is None
+    # revisione 11/12/2026: colonne separate e non riempite, migliaia col punto, forme ambigue
+    assert S("1 5 20") == {"ettari": 1, "are": 5, "centiare": 20}
+    assert S("5 20") == {"ettari": 0, "are": 5, "centiare": 20}
+    assert S("1 05 20") == {"ettari": 1, "are": 5, "centiare": 20}
+    assert S("12.345") == {"ettari": 1, "are": 23, "centiare": 45}
+    assert S("1 234") is None and S("1,5") is None and S("1.5") is None and S("0 0 0") is None
 
 
 def test_superficie_del_terreno_dalla_visura_senza_toccare_quella_scritta_a_mano(tmp_path):

@@ -36,7 +36,7 @@ def test_token_errato_o_assente_sulla_pagina(tmp_path):
     _, c = client(tmp_path)
     assert c.get("/", params={"t": "sbagliato"}).status_code == 401
     r = c.get("/")
-    assert r.status_code == 401 and "Avvia-pratica-reale.cmd" in r.text
+    assert r.status_code == 401 and "riapri <b>Successioni</b>" in r.text
 
 
 def test_token_nell_indirizzo_rifiutato_sulle_api(tmp_path):

@@ -279,11 +279,25 @@ def superficie_da_visura(testo) -> dict | None:
     """Colonna «ha - are - ca» delle Risultanze catastali di Entratel: le cifre arrivano unite (es. «2128»). Le centiare sono
     metri quadrati, l'ara vale 100 m² e l'ettaro 10.000 m²: il numero e' la superficie in m² e la scomposizione e' unica
     (2128 = 0 ha, 21 are, 28 ca). Restituisce {ettari, are, centiare} come in opzioni.telematico (SUP.CHIAVI_SUPERFICIE),
-    oppure None se il testo non e' un numero intero (11/12/2026)."""
-    t = re.sub(r"[\s.]", "", str(testo or ""))
-    if not re.fullmatch(r"\d{1,9}", t) or int(t) == 0:
+    oppure None se il testo non e' un numero intero (11/12/2026).
+
+    Gruppi separati da spazi (es. «1 5 20»): sono le colonne, lette da destra (centiare, are, ettari), ciascuna di 1-2 cifre per
+    are e centiare; unirli darebbe 1520 m² (0 ha 15 are 20 ca) invece di 1 ha 5 are 20 ca. Il punto vale solo come separatore
+    delle migliaia (gruppi di 3 cifre: «12.345» m²). Ogni altra forma (es. «1 234», «1,5») e' ambigua: None, nessuna proposta,
+    invece di un valore sbagliato senza avviso (revisione 11/12/2026)."""
+    s = str(testo or "").strip()
+    if re.fullmatch(r"\d{1,9}", s):
+        n = int(s)
+    elif re.fullmatch(r"\d{1,3}(?:\.\d{3}){1,2}", s):
+        n = int(s.replace(".", ""))
+    elif re.fullmatch(r"\d{1,6}(?:\s+\d{1,2}){1,2}", s):
+        g = [int(x) for x in s.split()]
+        ca, are, ha = g[-1], g[-2], (g[-3] if len(g) == 3 else 0)
+        n = ha * 10000 + are * 100 + ca
+    else:
         return None
-    n = int(t)
+    if n == 0:
+        return None
     return {"ettari": n // 10000, "are": n // 100 % 100, "centiare": n % 100}
 
 

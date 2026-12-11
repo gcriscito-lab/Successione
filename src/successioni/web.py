@@ -185,8 +185,8 @@ def crea_app(servizio: Servizio | None = None, token: str | None = None, porta: 
         if request.headers.get("host", "") not in host_ok:
             return JSONResponse({"codice": "HOST_NON_AMMESSO"}, status_code=403)
         if not token_valido(request, query_ammessa):
-            return JSONResponse({"codice": "NON_AUTORIZZATO", "messaggio": "sessione non valida: riapri il programma con "
-                                 "Avvia-pratica-reale.cmd"}, status_code=401)
+            return JSONResponse({"codice": "NON_AUTORIZZATO", "messaggio": "sessione non valida: chiudi e riapri "
+                                 "Successioni"}, status_code=401)
         if request.method not in ("GET", "HEAD"):
             origin = request.headers.get("origin")
             if origin and origin.split("://", 1)[-1] not in host_ok:
@@ -251,7 +251,7 @@ def crea_app(servizio: Servizio | None = None, token: str | None = None, porta: 
 
     def pagina_non_autorizzata():
         return HTMLResponse("<!doctype html><meta charset=utf-8><title>Successioni</title><p>Sessione non valida o scaduta. "
-                            "Apri il programma con <b>Avvia-pratica-reale.cmd</b> (o il collegamento sul Desktop): "
+                            "Chiudi e riapri <b>Successioni</b> dal collegamento sul Desktop o dal menu Start: "
                             "si aprira' da solo l'indirizzo corretto.</p>", status_code=401)
 
     async def statico(request: Request):
@@ -681,6 +681,11 @@ def crea_app(servizio: Servizio | None = None, token: str | None = None, porta: 
                                        tipo=b.get("tipo") or None)
 
     @api
+    async def elimina_anteprima_api(request):
+        # revisione 11/12/2026: cosa si perde (invio concluso: protocollo e ricevute), da mostrare prima della conferma
+        return sv.anteprima_eliminazione(request.path_params["pid"])
+
+    @api
     async def elimina_pratica_api(request):
         # 11/12/2026: eliminazione definitiva (privacy), solo dall'interfaccia; corpo {"conferma": "<titolo esatto>"}
         b = await request.json() if (await request.body()) else {}
@@ -772,6 +777,7 @@ def crea_app(servizio: Servizio | None = None, token: str | None = None, porta: 
         Route(P + "/controllo-ufficiale/diagnostico", diagnostico_controllo, methods=["POST"]), Route(P + "/verifica", verifica),
         Route(P + "/allegati", allegati), Route(P + "/allegati", carica, methods=["POST"]),
         Route(P + "/duplica", duplica_api, methods=["POST"]), Route(P + "/elimina", elimina_pratica_api, methods=["POST"]),
+        Route(P + "/elimina", elimina_anteprima_api, methods=["GET"]),
         Route(P + "/ricevute/da-cartella", ricevuta_da_cartella_api, methods=["POST"]), Route(P + "/ordina-beni", ordina_beni_api, methods=["POST"]),
         Route(P + "/quote-griglia", quote_griglia_api, methods=["GET", "POST"]), Route(P + "/termine", termine_api),
         Route(P + "/agevolazioni-guidate", agevolazioni_guidate_api, methods=["GET", "POST"]),
