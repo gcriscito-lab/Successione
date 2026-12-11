@@ -7,7 +7,7 @@ const C = require("./conferme");   // risposte alla finestra di conferma del pro
 async function run(page, url = "http://127.0.0.1:8813/?t=t0k") {
   const errori = []; page.on("pageerror", e => errori.push(String(e)));
   page.on("dialog", d => d.dismiss().catch(() => {}));
-  await C.sempre(page, d => d.dismiss());
+  await C.sempre(page, "dismiss");
   await page.setViewportSize({ width: 1910, height: 960 });
   await page.goto(url);
   await page.waitForFunction(() => typeof S !== "undefined" && S.schema && S.pratiche.length);

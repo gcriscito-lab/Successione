@@ -6,6 +6,8 @@ l'interfaccia mostra soltanto il messaggio del controllo.
 """
 from __future__ import annotations
 
+import re
+
 _DATO_NON_NOTO = "Per un dato non noto scrivi «?» (da confermare), «assente», «zero» o «non applicabile»."
 
 RIMEDI: dict[str, str] = {
@@ -51,7 +53,59 @@ RIMEDI: dict[str, str] = {
     "PROVINCIA_INCOERENTE": "Correggi la provincia o il codice comune nella scheda dell'immobile (quadro {quadro}).",
     "QUOTE_DI_LEGGE_NON_VERIFICATE": "Indica nel quadro DV le quote di ciascun erede come risultano dalla devoluzione: "
                                      "il programma non le ricava per questa configurazione di eredi.",
+    "DEVOLUZIONE_MANCANTE": "Nel quadro DV indica chi riceve il bene (erede o legatario) e con quale quota; per più beni "
+                            "insieme usa la vista «Griglia» del quadro DV.",
+    "SOGGETTO_SENZA_DEVOLUZIONE": "Nel quadro DV indica almeno un bene che questo soggetto riceve, con la sua quota.",
 }
+
+
+def _importo_it(intero: str, decimali: str) -> str:
+    """«1234» e «5» -> «1.234,5» (scrittura italiana dell'importo citato nel messaggio)."""
+    segno, cifre = ("-", intero[1:]) if intero.startswith("-") else ("", intero)
+    gruppi = []
+    while len(cifre) > 3:
+        gruppi.insert(0, cifre[-3:])
+        cifre = cifre[:-3]
+    return segno + ".".join([cifre, *gruppi]) + "," + decimali
+
+
+#: messaggi dei controlli del file riscritti per il professionista (richiesta dell'11/12/2026: «avvisi leggibili»). Il senso
+#: resta quello del controllo che li produce (telematico/): cambia solo la forma, senza nomi di tipi del tracciato o di
+#: strutture interne. Un messaggio che non corrisponde resta com'e'.
+_LEGGIBILI: list[tuple[re.Pattern, object]] = [
+    (re.compile(r"^dato obbligatorio$"), "da compilare"),
+    (re.compile(r"(-?\d+)\.(\d+): il tracciato ammette solo euro interi \(DatoNP_Type\); indicare il valore gia' "
+                r"arrotondato all'unita' di euro come chiedono le istruzioni"),
+     lambda m: f"ha i centesimi ({_importo_it(m.group(1), m.group(2))}). Nel file vanno euro interi: scrivilo arrotondato "
+               "all'unità di euro, come chiedono le istruzioni"),
+    (re.compile(r"(-?\d+): DatoNP_Type ammette solo interi >= 1 \(un importo nullo non si indica\)"),
+     lambda m: f"{m.group(1)}: nel file vanno importi di almeno 1 euro (un importo nullo non si indica)"),
+    (re.compile(r"^attesa lista di \{persona_id, quota\}$"),
+     "manca l'elenco di chi sostiene il debito: con «Aggiungi ripartizione» indica ogni erede e la sua quota"),
+    (re.compile(r"^in presenza del quadro EA la sezione devoluzione deve essere compilata$"),
+     "manca a chi va il bene: indica chi lo riceve (erede o legatario) e con quale quota"),
+    (re.compile(r"^manca il dichiarante \(ruolo 'presentatore' o riferimento "
+                r"opzioni\.telematico\.dichiarazione\.presentatore\.persona_id\)$"),
+     "manca il dichiarante: compila «Anagrafica del presentatore» (dati generali)"),
+    (re.compile(r"^la casella firma del dichiarante deve essere confermata esplicitamente \(true\)$"),
+     "spunta «firma del dichiarante» (dati generali, sezione «Firme, attestazione e volture»)"),
+    # codice fiscale: il riferimento al componente ufficiale da cui viene la regola resta nella documentazione, non a video
+    (re.compile(r"^([A-Z0-9]{16}): carattere di controllo errato \(atteso ([A-Z])\)"),
+     lambda m: f"{m.group(1)}: il carattere di controllo non torna (con i primi 15 caratteri sarebbe «{m.group(2)}»): "
+               "ricopia il codice dal documento"),
+    (re.compile(r"\s+-\s+[\w.]+\.jar\b.*$", re.S), ""),
+    (re.compile(r"^opzioni\.telematico\.dichiarazione\.[a-z_.]+:\s*"), ""),
+    (re.compile(r"\(la legge estera non e' ancora mappata\)"), "(la legge estera non è ancora gestita dal programma)"),
+    (re.compile(r"\s*\([A-Za-z]+_Type\)"), ""),
+]
+
+
+def leggibile(messaggio: str) -> str:
+    """Messaggio di un controllo del file in parole semplici (vedi ``_LEGGIBILI``)."""
+    m = str(messaggio or "")
+    for patt, sost in _LEGGIBILI:
+        m = patt.sub(sost, m)
+    return m
 
 
 def rimedio(codice: str, quadro: str | None) -> str | None:

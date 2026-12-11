@@ -424,7 +424,6 @@ dialog.dlg-conferma { width:min(34rem, calc(100vw - 2rem)); } .dlg-conferma #dCo
 kbd { font-family:var(--f-mono); font-size:var(--fs-s); color:var(--t2); border:1px solid var(--sep-f); border-radius:var(--r0); padding:0 var(--s-1); white-space:nowrap; }
 table.scorciatoie td { white-space:normal; max-width:none; }
 /* pagina iniziale a schermo largo: elenco piu' ampio (report grafica 07/11/2026, punto 11) */
-.documenti-pratica { margin-top:var(--s-5); padding-bottom:var(--s-2); }
 /* portatile 1366: pannello un po' piu' stretto di default se non e' stato regolato */
 @media (min-width:961px) and (max-width:1440px) { .ins { padding:var(--s-3); } main { padding:var(--s-4) var(--s-5) var(--s-6); } }
 /* miglioramenti dall'analisi del 07/11/2026 (docs/ANALISI_REPLICA_2026-11-07.md): solo token esistenti */
@@ -952,9 +951,16 @@ input[type=file]::file-selector-button { font:inherit; color:var(--t); border:1p
 .per-il-file { margin:var(--s-2) 0 var(--s-3); padding:var(--s-2) var(--s-3); border:1px solid var(--er-b); border-left-width:4px; border-radius:var(--r1); background:var(--solido); }
 .per-il-file > h3 { margin:0 0 var(--s-1); font-size:var(--fs-m); color:var(--er); }
 .per-il-file-voci { margin:0; padding-left:var(--s-4); }
-.per-il-file-voci > li { margin:var(--s-1) 0; }
-.per-il-file-voci .rimedio { font-size:var(--fs-s); color:var(--t2); }
-.per-il-file-voci .lk { margin-left:var(--s-2); }
+.per-il-file-voci > li { margin:var(--s-2) 0; color:var(--t); }
+.per-il-file-voci .rimedio, .pf-nota { font-size:var(--fs-s); color:var(--t2); }
+/* 11/12/2026: voci raggruppate per riga; testo in nero (il rosso resta al bordo e al titolo), «Vai al dato» staccato dal testo */
+.per-il-file-voci .pf-dove { font-weight:600; overflow-wrap:anywhere; }
+.per-il-file-voci .pf-campi { margin:var(--s-05) 0 0; padding-left:var(--s-4); list-style:disc; }
+.per-il-file-voci .pf-voce { display:flex; flex-wrap:wrap; align-items:baseline; column-gap:var(--s-3); row-gap:0; margin:var(--s-05) 0; }
+.per-il-file-voci .pf-campi > .pf-voce { display:list-item; }
+.per-il-file-voci .pf-campi > .pf-voce > span { margin-right:var(--s-3); }
+.per-il-file-voci .lk { margin-left:0; white-space:nowrap; }
+.per-il-file-voci > li.pf-nota { list-style:none; margin:var(--s-2) 0 0; }
 .esito-file { margin:var(--s-2) 0; padding:var(--s-2) var(--s-3); border-radius:var(--r1); background:var(--solido); border:1px solid var(--er-b); }
 .esito-file ul { margin:var(--s-1) 0 0; padding-left:var(--s-4); }
 .esito-file.ok { border-color:var(--sep-f); }

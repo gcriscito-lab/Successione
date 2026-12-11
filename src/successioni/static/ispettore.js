@@ -283,11 +283,48 @@ function insControlli(ins) {
 /* Cio' che blocca «Genera file» (server: quadri().per_il_file, revisione di usabilita' del 14/11/2026): un solo elenco, uguale
    nei Controlli, in File e invio e nei quadri calcolati, ogni voce con «Vai al dato». */
 function perIlFile() { return (S.Q && S.Q.per_il_file) || []; }
+/* 11/12/2026 (richiesta: avvisi leggibili): le voci della stessa riga stanno sotto il nome della riga, accorciato (intero nel
+   suggerimento), una riga per campo con il suo «Vai al dato». Il rimedio uguale per tutta la riga si scrive una volta; quelli
+   generici («Compila/Correggi il campo indicato») non si ripetono: il campo e «Vai al dato» lo dicono gia', e
+   «Per un dato non noto scrivi...» compare una volta sola in fondo. */
+const RIMEDI_GENERICI = new Set(["DATO_MANCANTE", "VALORE_NON_VALIDO"]);
 function elencoPerIlFile() {
   const voci = perIlFile(); if (!voci.length) return null;
-  return h("ul", { class: "elenco-azioni per-il-file-voci" }, voci.map(x => h("li", { class: "er" },
-    h("span", {}, testoPerIlFile(x)), x.rimedio ? h("div", { class: "rimedio" }, x.rimedio) : null,
-    x.quadro ? h("button", { class: "lk", onclick: () => vaiA(x) }, "Vai al dato") : null)));
+  const gruppi = new Map();
+  voci.forEach((x, i) => {
+    let d = null; try { d = descriviErrore(x); } catch (_) { /* testo semplice */ }
+    if (!d || !d.coll) d = null;
+    const k = d ? d.coll + "[" + d.eid + "]" : "#" + i;
+    if (!gruppi.has(k)) gruppi.set(k, []);
+    gruppi.get(k).push({ x, d });
+  });
+  const vai = x => x.quadro ? h("button", { class: "lk", type: "button", onclick: () => vaiA(x) }, "Vai al dato") : null;
+  const rimedio = t => t ? h("div", { class: "rimedio" }, t) : null;
+  const frase = t => { t = String(t || ""); return t.charAt(0).toUpperCase() + t.slice(1); };
+  let nonNoto = null;
+  const proprio = v => {   // rimedio da mostrare: nessuno se generico su un campo (raccoglie «Per un dato non noto...»)
+    const t = v.x.rimedio; if (!t) return null;
+    if (v.x.quadro && RIMEDI_GENERICI.has(v.x.codice)) { const i = t.indexOf("Per un dato non noto"); if (i >= 0) nonNoto = t.slice(i); return null; }
+    return t;
+  };
+  const elenco = h("ul", { class: "elenco-azioni per-il-file-voci" }, [...gruppi.values()].map(g => {
+    const { x, d } = g[0];
+    if (!d) return h("li", {}, h("div", { class: "pf-voce" }, h("span", {}, testoPerIlFile(x)), vai(x)), rimedio(proprio({ x, d })));
+    const rimedi = [...new Set(g.map(proprio).filter(Boolean))];
+    return h("li", {},
+      h("div", { class: "pf-dove", title: d.riga }, (d.quadroId ? "Quadro " + d.quadroId + " · " : "") + accorcia(d.riga, 72)),
+      h("ul", { class: "pf-campi" }, g.map(v => h("li", { class: "pf-voce" },
+        h("span", {}, v.d.nomeCampo ? h("b", {}, frase(v.d.nomeCampo) + ": ") : null, v.d.nomeCampo ? v.x.messaggio : frase(v.x.messaggio)), vai(v.x)))),
+      ...rimedi.map(rimedio));
+  }));
+  if (nonNoto) elenco.append(h("li", { class: "pf-nota" }, nonNoto));   // ultima voce, senza pallino: l'elenco resta uno
+  return elenco;
+}
+/* Testo lungo accorciato a una parola intera, con «…» (la descrizione di un bene puo' superare le due righe). */
+function accorcia(t, n) {
+  t = String(t || ""); if (t.length <= n) return t;
+  const c = t.slice(0, n), s = c.lastIndexOf(" ");
+  return (s > n * 0.6 ? c.slice(0, s) : c).replace(/[\s,;:.\-–—]+$/, "") + "…";
 }
 function testoPerIlFile(x) {
   try { const d = descriviErrore(x); if (d.coll) return d.testo; } catch (_) { /* testo semplice */ }

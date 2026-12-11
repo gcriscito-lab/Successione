@@ -1,5 +1,17 @@
 Novità del programma (le più recenti in alto)
 
+11 dicembre 2026 — avvisi «Da sistemare» più leggibili
+- Nell'elenco di ciò che manca per generare il file le voci della stessa riga stanno insieme, sotto il nome del bene o del
+  soggetto (accorciato se è molto lungo); sotto, un campo per riga, ciascuno con il suo «Vai al dato». Il testo è nero: il
+  rosso resta al bordo e al titolo.
+- Messaggi riscritti in parole semplici, per esempio «Importo: ha i centesimi (63,04). Nel file vanno euro interi…», «Manca
+  a chi va il bene…» (con il rimedio: quadro DV o vista «Griglia»), «Ripartizione: manca l'elenco di chi sostiene il
+  debito…». Non compaiono più nomi tecnici del tracciato o dei componenti di controllo.
+- «Compila/Correggi il campo indicato» non si ripete sotto ogni voce; «Per un dato non noto scrivi «?»…» compare una volta
+  in fondo all'elenco.
+- Tolto il riquadro «Documenti da avere per questa pratica» dai dati generali.
+- Le regole dei controlli non cambiano: cambia solo il testo mostrato.
+
 11 dicembre 2026 — domande di conferma nella finestra del programma
 - Le domande prima di un'azione (eliminare una riga o un file, chiudere senza salvare, ripristinare una revisione, avviare
   l'invio…) compaiono in una finestra del programma con un titolo che dice di che cosa si tratta, invece del riquadro intestato

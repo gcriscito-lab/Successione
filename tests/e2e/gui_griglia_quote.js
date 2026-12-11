@@ -6,7 +6,7 @@ const C = require("./conferme");   // risposte alla finestra di conferma del pro
 async function run(page, url = "http://127.0.0.1:8813/?t=t0k") {
   const errori = []; page.on("pageerror", e => errori.push(String(e)));
   page.on("dialog", d => d.accept().catch(() => {}));
-  await C.sempre(page, d => d.accept());
+  await C.sempre(page, "accept");
   await page.setViewportSize({ width: 1910, height: 1000 });
   await page.goto(url);
   await page.waitForFunction(() => typeof S !== "undefined" && S.schema);
@@ -59,6 +59,7 @@ async function run(page, url = "http://127.0.0.1:8813/?t=t0k") {
   assert.equal(await page.inputValue(cella(2, "p_eregri001")), "1/1");
   assert.equal(await page.inputValue(cella(2, "p_eregri002")), "");
   await page.click("text=Annulla le modifiche");
+  await page.waitForFunction(() => !document.getElementById("dConferma"));
   assert.equal(await page.inputValue(cella(2, "p_eregri002")), "1/2");
 
   // agevolazioni guidate: P solo per i fabbricati (EC); i beneficiari della casa sono gia' scelti

@@ -256,29 +256,9 @@ function renderFront(main) {
     cb.addEventListener('change', () => impostaQuadro(q.id, cb.checked));
     box.append(h('label', { class: 'chk', for: 'qa_' + q.id }, cb, h('span', {}, q.id + ' — ' + q.titolo + (q.supportato ? '' : q.generato ? ' (generato dal programma: scelta precedente da togliere)' : ' (copertura limitata: blocca la finalizzazione)'))));
   }
-  main.append(box, documentiPratica(), h('div', { class: 'barra' }, h('button', { class: 'pil', id: 'dd_salva', onclick: salvaTutto }, 'Salva dati generali')));
+  main.append(box, h('div', { class: 'barra' }, h('button', { class: 'pil', id: 'dd_salva', onclick: salvaTutto }, 'Salva dati generali')));
 }
-/* Documenti da preparare per QUESTA pratica (report grafica 07/11/2026, punto 12): voci dedotte dai dati gia' inseriti, ciascuna
-   col riferimento del Fascicolo I (p. PDF 6 «Quali documenti occorrono», quadri EB/EC p. 20 e 28 per le visure). */
-function documentiPratica() {
-  const d = S.P.dati, dich = ((d.opzioni || {}).telematico || {}).dichiarazione || {};
-  const beni = d.beni || [], persone = (d.persone || []).filter(p => !['defunto', 'presentatore'].includes(p.ruolo));
-  const voci = [];
-  if (persone.length) voci.push("Albero genealogico in PDF (quadro EG, rigo EG6)");
-  if (beni.some(b => ['fabbricato', 'terreno'].includes(b.tipo))) voci.push("Visure catastali di non più di tre mesi per " + beni.filter(b => ['fabbricato', 'terreno'].includes(b.tipo)).length + " immobili");
-  if (dich.devoluzione_per_testamento || dich.testamento) voci.push("Copia del testamento pubblicato (rigo EG2)");
-  if ((d.passivita || []).length) voci.push("Documenti delle " + d.passivita.length + " passività (rigo EG5)");
-  if (beni.some(b => ['disponibilita_finanziaria', 'credito', 'altro'].includes(b.tipo) || quadroBene(b) === 'ER')) voci.push("Saldi di conti e crediti alla data del decesso");
-  if (beni.some(b => b.tipo === 'titolo')) voci.push("Estratti dei titoli con il valore alla data del decesso");
-  if (beni.some(b => b.tipo === 'azienda')) voci.push("Ultimo bilancio o inventario dell'azienda");
-  if (beni.some(b => b.imposta_estera)) voci.push("Certificazione dell'imposta pagata all'estero (rigo EG4)");
-  if ((d.devoluzioni || []).some(x => ['P', 'X', 'Z', 'Y'].includes(String(x.agevolazioni || '').toUpperCase())) || dich.prima_casa) voci.push("Dichiarazione sostitutiva per la prima casa (rigo EG9)");
-  if (persone.some(p => p.ruolo === 'rinunciatario')) voci.push("Atti di rinuncia all'eredità");
-  if (beni.some(b => String(b.rendita_proposta || '').toLowerCase().startsWith('s'))) voci.push("Dichiarazione per la rendita proposta DOCFA (rigo EG8)");
-  return h('section', { class: 'grp documenti-pratica' }, h('h2', {}, 'Documenti da avere per questa pratica'),
-    voci.length ? h('ul', { class: 'spunte dentro-testo' }, voci.map(v => h('li', {}, v)))
-      : h('p', { class: 'mut dentro-testo' }, 'Inserisci eredi e beni: l’elenco si compone da solo.'));   // 22/11/2026: tolta la nota sotto l'elenco (richiesta)
-}
+/* 11/12/2026: tolto il riquadro «Documenti da avere per questa pratica» (richiesta dell'utente). */
 
 /* ---------- documenti ---------- */
 /* Quadro EG: un rigo per documento. Il file caricato diventa subito un rigo EG e, se e' un PDF leggibile, viene convertito in PDF/A;

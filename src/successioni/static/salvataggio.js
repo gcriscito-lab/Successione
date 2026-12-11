@@ -21,7 +21,7 @@ function descriviErrore(x) {
   if (!riga || riga === eid) riga = "riga senza descrizione";
   const nomeCampo = campo ? lbl(coll, campo, quadroId) : null;
   const dove = (quadroId ? "Quadro " + quadroId + ", " : "") + riga;
-  return { testo: dove + (nomeCampo ? " — " + nomeCampo : "") + ": " + x.messaggio, x, coll, eid, campo, quadroId, chiave,
+  return { testo: dove + (nomeCampo ? " — " + nomeCampo : "") + ": " + x.messaggio, x, coll, eid, campo, quadroId, chiave, riga, nomeCampo,
            path: campo ? coll + "[" + eid + "]." + campo : null };
 }
 /* Motivo di un export non riuscito: oggetto {percorso, messaggio} o testo «beni[b_...].campo: spiegazione».

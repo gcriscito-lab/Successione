@@ -8,7 +8,7 @@ const C = require("./conferme");   // risposte alla finestra di conferma del pro
 async function run(page, url = "http://127.0.0.1:8813/?t=t0k") {
   const errori = []; page.on("pageerror", e => errori.push(String(e)));
   page.on("dialog", d => d.dismiss().catch(() => {}));
-  await C.sempre(page, d => d.dismiss());
+  await C.sempre(page, "dismiss");
   const esiti = {};
   for (const [w, hh] of [[1440, 900], [1920, 1080]]) {
     await page.setViewportSize({ width: w, height: hh });

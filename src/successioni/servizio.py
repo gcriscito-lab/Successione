@@ -362,7 +362,8 @@ class Servizio(AllegatiMixin, AlberoGenealogicoMixin, ElaboratiMixin, InvioMixin
                 continue
             mq = re.match(r"quadro\[([A-Z]{2})", x["percorso"])
             q = x.get("quadro") or (mq.group(1) if mq else Q.quadro_per_percorso(d["dati"], x["percorso"]) if x["percorso"] else "FILE")
-            per_il_file.append({**x, "quadro": q, "rimedio": RM.rimedio(x["codice"], q)})
+            # testo per il professionista (11/12/2026): niente tipi del tracciato o strutture interne nel messaggio
+            per_il_file.append({**x, "messaggio": RM.leggibile(x["messaggio"]), "quadro": q, "rimedio": RM.rimedio(x["codice"], q)})
         return {"pratica_id": pratica_id, "revisione": d["revisione"], "quadri": Q.stato_quadri(d["dati"], v["rilievi"]),
                 "esito": v["esito"], "finalizzabile": v["finalizzabile"], "blocchi_finalizzazione": v["blocchi_finalizzazione"],
                 "rilievi": rilievi, "avvisi": v["avvisi"], "per_il_file": per_il_file,

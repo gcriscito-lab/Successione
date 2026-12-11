@@ -3,7 +3,8 @@
 // Queste funzioni rispondono come facevano page.once("dialog") / page.on("dialog") con i riquadri del browser; il gestore
 // riceve un oggetto con la stessa forma (message(), type(), accept(), dismiss()).
 //   const c = await C.una(page, d => { testo = d.message(); d.dismiss(); });  ...azione...  await c.fatta;
-//   await C.sempre(page, d => d.accept());
+//   await C.sempre(page, "accept");                    // risposta fissa data nella pagina, senza attese
+//   await C.sempre(page, d => { ...; d.accept(); });   // risposta decisa dalla prova (arriva dopo l'azione)
 const STATO = new WeakMap();
 
 function osserva() {
@@ -14,6 +15,12 @@ function osserva() {
     if (!d || !d.open || visti.has(d)) return;
     visti.add(d);
     const testo = (d.querySelector("#dConfermaTesto") || {}).textContent || "";
+    // risposta fissa (C.sempre con "accept"/"dismiss") e nessuna risposta in coda: subito, nella pagina, come confirm()
+    if (window.__e2eRispostaFissa && !(window.__e2eInCoda > 0)) {
+      d.querySelector(window.__e2eRispostaFissa === "accept" ? "[data-risposta=si]" : "[data-risposta=no]").click();
+      return;
+    }
+    if (window.__e2eInCoda > 0) window.__e2eInCoda--;
     window.__e2eRispostaConferma(testo).then(r => {
       if (r === null || !d.open) return;
       const b = d.querySelector(r ? "[data-risposta=si]" : "[data-risposta=no]"); if (b) b.click();
@@ -45,13 +52,22 @@ async function una(page, gestore) {
   const s = await prepara(page);
   let risolvi; const risposta = new Promise(r => { risolvi = r; });
   s.coda.push({ gestore, risolvi });
+  await page.evaluate(() => { window.__e2eInCoda = (window.__e2eInCoda || 0) + 1; });
   const fatta = risposta.then(async testo => { await page.waitForFunction(() => !document.getElementById("dConferma")); return testo; });
   return { fatta };
 }
 
-/* Risponde a tutte le conferme (dopo quelle in coda con ``una``). */
+/* Risponde a tutte le conferme (dopo quelle in coda con ``una``): "accept"/"dismiss" subito nella pagina, oppure con un
+   gestore come page.on("dialog"). */
 async function sempre(page, gestore) {
-  const s = await prepara(page); s.sempre = gestore;
+  const s = await prepara(page);
+  if (gestore === "accept" || gestore === "dismiss") {
+    s.sempre = null;
+    await page.addInitScript(r => { window.__e2eRispostaFissa = r; }, gestore);
+    await page.evaluate(r => { window.__e2eRispostaFissa = r; }, gestore).catch(() => {});
+    return;
+  }
+  s.sempre = gestore;
 }
 
 module.exports = { una, sempre };

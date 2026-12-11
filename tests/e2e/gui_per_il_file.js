@@ -10,7 +10,7 @@ const C = require("./conferme");   // risposte alla finestra di conferma del pro
 async function run(page, url = "http://127.0.0.1:8813/?t=t0k") {
   const errori = []; page.on("pageerror", e => errori.push(String(e)));
   page.on("dialog", d => d.accept().catch(() => {}));
-  await C.sempre(page, d => d.accept());
+  await C.sempre(page, "accept");
   await page.setViewportSize({ width: 1910, height: 1000 });
   await page.goto(url);
   await page.waitForFunction(() => typeof S !== "undefined" && S.schema && S.pratiche.length);
@@ -31,15 +31,22 @@ async function run(page, url = "http://127.0.0.1:8813/?t=t0k") {
 
   // scheda Controlli: lo stesso elenco con «Vai al dato», senza la nota fissa «file XML completo non generato»
   await page.click("#bControlla"); await page.waitForSelector("#controlliFile .per-il-file-voci li");
-  const ctl = await page.evaluate(() => ({ voci: document.querySelectorAll("#controlliFile .per-il-file-voci > li").length,
+  const ctl = await page.evaluate(() => ({ voci: document.querySelectorAll("#controlliFile .per-il-file-voci .pf-voce").length,
     vai: document.querySelectorAll("#controlliFile .per-il-file-voci .lk").length, testo: $("#controlliFile").textContent }));
   assert.equal(ctl.voci, conti.pf); assert.equal(ctl.vai, conti.pf, "ogni voce ha il suo «Vai al dato»");
   assert.ok(!/file XML completo non e' stato generato/.test(ctl.testo));
+  // 11/12/2026 «avvisi leggibili»: niente termini tecnici, testo non tutto in rosso, voci della stessa riga raggruppate
+  const elenco = await page.evaluate(() => { const l = document.querySelector("#controlliFile .per-il-file-voci");
+    return { testo: l.textContent, rosse: l.querySelectorAll("li.er").length, righe: l.querySelectorAll(".pf-dove").length,
+      campi: l.querySelectorAll(".pf-campi > .pf-voce").length }; });
+  assert.doesNotMatch(elenco.testo, /DatoNP_Type|attesa lista|\{persona_id|\.jar\b|opzioni\.telematico|\(true\)/, "termini tecnici nell'elenco");
+  assert.equal(elenco.rosse, 0, "voci non piu' in rosso");
+  assert.ok(elenco.righe === 0 || elenco.campi >= elenco.righe, JSON.stringify(elenco));
   assert.ok(!/Nessun rilievo/.test(ctl.testo));
 
   // File e invio, passo 2: stesso elenco prima del pulsante; «File XML» non dice «aggiornato» senza file
   await page.click("#navFile"); await page.waitForSelector("#fileContenuto .per-il-file-voci li");
-  assert.equal(await page.locator("#fileContenuto .per-il-file-voci > li").count(), conti.pf, "un solo elenco nella pagina");
+  assert.equal(await page.locator("#fileContenuto .per-il-file-voci .pf-voce").count(), conti.pf, "un solo elenco nella pagina");
   const fileXml = await page.evaluate(() => { const r = [...document.querySelectorAll("#fileContenuto .rg-stato")].find(x => /File XML/.test(x.textContent)); return r && r.textContent; });
   if (/Nessun file generato/.test(fileXml)) assert.ok(!/aggiornato/.test(fileXml), "File XML: " + fileXml);
 
