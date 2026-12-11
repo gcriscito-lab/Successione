@@ -1,5 +1,45 @@
 Novità del programma (le più recenti in alto)
 
+11 dicembre 2026 — versione 0.5.0
+Contiene tutte le novità dal 9 novembre all'11 dicembre. Quelle con una data propria sono descritte qui sotto; le altre sono
+elencate in questa voce. Cambiano due regole, provate con il controllo ufficiale sul PC su dati di prova: il valore catastale
+delle pertinenze della prima casa (vedi sotto) e i tre casi che non bloccano più il file telematico (11 dicembre). Per questo la
+data delle regole passa dal 7 novembre all'11 dicembre 2026: si legge in Guida > Informazioni e in ogni file generato.
+
+Per aggiornare: Installa.cmd dal nuovo pacchetto. Prima di sostituire il programma fa una copia di sicurezza dell'archivio;
+pratiche, impostazioni e configurazione restano. I collegamenti sul desktop e nel menu Start aprono la finestra del programma.
+
+Anche in questa versione
+- Valore catastale: le pertinenze della prima casa (C/2, C/6, C/7 con codice X, oppure diritto di abitazione 3 o 7) usano il
+  moltiplicatore 110 come la prima casa; prima 120. Confermato dal professionista il 9 novembre. La calcolatrice non chiede
+  più la consistenza per i gruppi D ed E, che il file non prevede.
+- Aspetto: stile «moderno» predefinito, con ritorno al «classico» in Impostazioni > Aspetto > Stile grafico; testo a 16 px e
+  un solo carattere; calendario accanto ai campi data; il «?» degli aiuti è un pulsante; illustrazioni nelle pagine vuote;
+  pagina iniziale più leggibile; i quadri EE, EF ed EH risultano «calcolato dal programma» invece che spenti.
+- Visura catastale in PDF (risultanze di Entratel): «Carica visura catastale» nei quadri EB ed EC propone gli immobili, anche
+  da più file. Usufrutto, uso e abitazione del defunto non sono proposti come diritto dell'immobile: decide il professionista.
+- Comodità: ordina e sposta le righe (anche Alt+frecce), cerca un immobile, duplica la pratica, ricevute prese dalla cartella
+  Download, rubrica dello studio con intermediari, delegati e presentatori ricorrenti.
+- Stampe su carta intestata dello studio (Impostazioni > Studio > Intestazione delle stampe): prospetto per il cliente,
+  preventivo e parcella, brogliaccio rifatto in A4 orizzontale, copertina e indice nuovi del fascicolo.
+- Quadro DV: la griglia delle quote è la vista predefinita; eliminare un bene o un soggetto toglie anche le sue quote, con
+  conferma (si ripristina dalla cronologia); «Vai al dato» sulla somma delle quote porta alla casella vuota della griglia.
+- Relazione con il defunto scelta da un menu (elenco ufficiale dei gradi di parentela; un testo già scritto resta visibile).
+  Agevolazioni A, C, D, E, G, H, M, N anche nel menu della riga di devoluzione, con i soli codici ammessi per quel bene.
+- I controlli della pratica stanno in cima a «File e invio»; la cronologia delle modifiche si apre in una finestra.
+- Claude parte in sola lettura in una nuova installazione; chi aveva già scelto non cambia (Impostazioni > Operatività e
+  sicurezza).
+- Archivio: un archivio di una versione precedente si aggiorna all'apertura, dopo una copia di sicurezza; una copia di
+  sicurezza di una versione precedente si può ripristinare.
+
+Limiti aperti (da confermare con il professionista)
+- Restano quelli della versione 0.4.0: saggio legale per i decessi dal 2026, preventivo e parcella, esiti delle ricevute che
+  tengono aperta la pratica. Le pertinenze della prima casa sono confermate (vedi sopra).
+- Fabbricato rurale (natura R) senza un valore proprio, compreso nel valore del terreno: il file non si genera e il motivo lo dice.
+- Nella finestra del programma le domande di conferma mostrano in cima «127.0.0.1:» e un numero: è l'indirizzo interno del
+  programma, non un sito esterno.
+- La finestra del programma è stata provata su un solo PC con Windows 11; non ancora su Windows 10 né su un PC senza WebView2.
+
 11 dicembre 2026 — Successioni si apre nella sua finestra
 - Il collegamento «Successioni» apre una finestra del programma, con titolo e icona propri, senza barra degli indirizzi e
   senza la console nera. Le pratiche e l'archivio restano gli stessi.

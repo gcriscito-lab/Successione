@@ -1,4 +1,16 @@
-# Stato dei lavori (aggiornato 2026-11-08)
+# Stato dei lavori (aggiornato 2026-12-11)
+
+## Versione 0.5.0 (2026-12-11, ramo `rilascio-0.5.0`, etichetta `v0.5.0`)
+- Contiene tutto il lavoro da 0.4.0 a `dd6b244`: revisione grafica e stile «moderno», visura PDF, carta intestata e fascicolo
+  nuovo, rubrica, griglia delle quote e agevolazioni guidate, quadri EE/EH come nel modello, revisione di usabilita' del 14/11,
+  quadro DV, correzioni della prova d'uso di un nuovo studio, tre casi che bloccavano il file, eliminazione di una pratica,
+  Claude in sola lettura predefinita, migrazioni dell'archivio, finestra del programma (WebView2) e pacchetto con pythonw.
+- Regole: `VERSIONE_REGOLE` da 2026-11-07 a 2026-12-11 (pertinenze della prima casa a 110 il 9/11; natura dei terreni, valore
+  quota delle passivita' e prima casa nel quadro EM l'11/12). La data non era stata aggiornata con quelle modifiche.
+- Novita' per lo studio e limiti aperti in `docs/NOVITA.md` (voce «versione 0.5.0»).
+- Non contiene le conferme interne al posto di `confirm()` (ramo `conferme-interne` dell'altra sessione): prevista 0.5.1.
+- Verifiche e pacchetto: vedi l'etichetta `v0.5.0`.
+
 
 ## Versione 0.4.0 (2026-11-08, ramo `rilascio-0.4.0`, etichetta `v0.4.0`)
 - Contiene 0.3 (densita', pannello sotto, vista unica immobili; opzioni, predefiniti invariati), 0.4 (strumenti di studio),
