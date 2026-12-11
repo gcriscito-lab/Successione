@@ -6,9 +6,11 @@
 // righe nuove (E9), «File XML» senza file (E2).
 // Uso: node gui_per_il_file.js [url]  (server sintetico: tests/e2e/server.py, porta 8813)
 const assert = require("node:assert/strict");
+const C = require("./conferme");   // risposte alla finestra di conferma del programma
 async function run(page, url = "http://127.0.0.1:8813/?t=t0k") {
   const errori = []; page.on("pageerror", e => errori.push(String(e)));
   page.on("dialog", d => d.accept().catch(() => {}));
+  await C.sempre(page, d => d.accept());
   await page.setViewportSize({ width: 1910, height: 1000 });
   await page.goto(url);
   await page.waitForFunction(() => typeof S !== "undefined" && S.schema && S.pratiche.length);

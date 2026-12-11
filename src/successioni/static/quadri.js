@@ -523,7 +523,7 @@ async function ricalcolaValori(q) {
   const da = (res.beni || []).filter(v => ids.has(v.bene_id) && v.calcolabile && (v.dichiarato === null || v.inferiore));
   const non = (res.beni || []).filter(v => ids.has(v.bene_id) && !v.calcolabile).length;
   if (!da.length) return msg("Nessun valore da aggiornare: tutti i valori sono già pari o superiori al valore catastale" + (non ? " (" + non + " righe non calcolabili, vedi il pannello della riga)." : "."), "o");
-  if (!confirm("Inserire il valore catastale in " + da.length + " righe senza valore o con valore inferiore? I valori più alti restano come sono. Potrai controllare e poi premere «Salva»."))
+  if (!(await conferma("Inserire il valore catastale in " + da.length + " righe senza valore o con valore inferiore? I valori più alti restano come sono. Potrai controllare e poi premere «Salva».", { titolo: "Valori catastali", si: "Inserisci i valori" })))
     return;
   da.forEach(v => scriviValore(v.bene_id, v.valore));
   renderVista(); renderIns(); aggiornaBottoni(); renderSb();
@@ -567,7 +567,7 @@ async function eliminaRigaSelezionata(q) {
   if (r.nuova) { S.nuove.delete(r.key); S.riga = null; return render(); }
   if (S.writeBusy) return msg("Salvataggio in corso: attendi prima di eliminare la riga.", "e");
   const el = opsEliminazione(q.coll, r.e.id);
-  if (confirm("Eliminare dal quadro " + q.id + " la riga «" + etichetta(q.coll, r.e) + "»?" + el.nota)) await salvaOps(el.ops, () => {
+  if (await conferma("Eliminare dal quadro " + q.id + " la riga «" + etichetta(q.coll, r.e) + "»?" + el.nota, { titolo: "Elimina la riga", si: "Elimina", pericolo: true })) await salvaOps(el.ops, () => {
     S.dirty.delete(r.key); S.riga = null; });
 }
 /* ==== Piccole comodita' (15/11/2026, con il lavoro della sessione «GitHub installation» sul server) ==== */
@@ -588,7 +588,7 @@ function filtraRigheBeni(tb, testo) {
 /* Prima di un'operazione che riscrive la pratica sul server: le modifiche in sospeso vanno salvate. */
 async function primaSalva() {
   if (!nMod()) return true;
-  if (!confirm("Ci sono modifiche non salvate: il programma le salva prima di continuare. Continuare?")) return false;
+  if (!(await conferma("Ci sono modifiche non salvate: il programma le salva prima di continuare. Continuare?", { titolo: "Modifiche non salvate", si: "Salva e continua" }))) return false;
   return await salvaTutto();
 }
 /* Ordina gli immobili del quadro per comune, sezione, foglio, particella e subalterno (server: ordina-beni). */
@@ -1010,15 +1010,17 @@ function presentatoreId() {
 /* Voce 5: modifica di gruppo (beni e devoluzioni). I valori scelti diventano modifiche da salvare sulle righe spuntate: con
    «Salva» si crea una sola revisione, annullabile dalla Cronologia. Nessun campo viene cambiato se non e' spuntato. */
 const CAMPI_GRUPPO = { beni: ["diritto", "quota_defunto", "data_visura"], devoluzioni: ["diritto", "quota"] };
-function dialogo(id, titolo, corpo, conferma, onConferma, opz = {}) {
+function dialogo(id, titolo, corpo, testoConferma, onConferma, opz = {}) {
   const vecchio = document.getElementById(id); if (vecchio) vecchio.remove();
   const err = h("p", { class: "err e", role: "alert", hidden: true });
-  const ok = h("button", { class: "pil", value: "ok", onclick: ev => { ev.preventDefault(); const e = onConferma(); if (e) { err.textContent = e; err.hidden = false; } else d.close(); } }, conferma);
+  // onConferma puo' essere asincrona (es. chiede a sua volta una conferma): il pulsante resta fermo finche' non risponde
+  const ok = h("button", { class: "pil", value: "ok", onclick: async ev => { ev.preventDefault(); if (ok.dataset.occupato) return; ok.dataset.occupato = "1";
+    try { const e = await onConferma(); if (e) { err.textContent = e; err.hidden = false; } else d.close(); } finally { delete ok.dataset.occupato; } } }, testoConferma);
   // Invio in un campo: il modulo lo tratterebbe come clic sul primo pulsante («Annulla») e chiuderebbe perdendo i dati;
   // qui applica l'azione principale (i campi che usano Invio per conto loro lo fermano prima con preventDefault)
   // (casella e scelta: Invio non applica, si cambiano con Spazio)
   const invio = ev => { if (ev.key === "Enter" && !ev.defaultPrevented && !ev.isComposing && ev.target.tagName === "INPUT" && !["checkbox", "radio"].includes(ev.target.type)) { ev.preventDefault(); ok.click(); } };
-  const annulla = () => { if (!opz.chiusuraLibera && firmaModulo(d) !== iniziale && !confirm("Chiudere senza applicare? I dati inseriti nella finestra andranno persi.")) return; d.close(); };
+  const annulla = async () => { if (!opz.chiusuraLibera && firmaModulo(d) !== iniziale && !(await conferma("Chiudere senza applicare? I dati inseriti nella finestra andranno persi.", { titolo, si: "Chiudi senza applicare", no: "Continua", pericolo: true }))) return; if (d.open) d.close(); };
   const d = h("dialog", { id, class: "dlg-op", "aria-labelledby": id + "T" }, h("form", { method: "dialog", onkeydown: invio }, h("h2", { id: id + "T" }, titolo), corpo, err,
     h("div", { class: "wiz-az" }, h("button", { type: "button", class: "gh", value: "annulla", onclick: annulla }, "Annulla"), h("span", { class: "sp" }), ok)));
   d.addEventListener("cancel", ev => { ev.preventDefault(); annulla(); });   // Esc: stessa conferma di «Annulla»
@@ -1052,7 +1054,7 @@ function modificaDiGruppo(q) {
   });
   const vuoto = v => v === undefined || v === null || v === "";
   dialogo("dGruppo", "Modifica di gruppo · quadro " + q.id, h("div", {}, h("p", { class: "mut" }, "Spunta i campi da cambiare e le righe interessate. Le modifiche restano da salvare: controlla e premi «Salva»."), ...blocchi, elenco),
-    "Applica alle righe", () => {
+    "Applica alle righe", async () => {
       const sel = righe.filter(r => scelte.get(r.key)), usati = [...attivi];
       if (!usati.length) return "Spunta almeno un campo da cambiare.";
       if (!sel.length) return "Spunta almeno una riga.";
@@ -1062,8 +1064,8 @@ function modificaDiGruppo(q) {
       const doppi = usati.filter(c => svuota.has(c) && !vuoto(valori[c]));
       if (doppi.length) return "Per " + doppi.map(c => "«" + lbl(q.coll, c, q.id) + "»").join(", ") + " hai scelto sia un valore sia «svuota il campo»: tieni una sola delle due.";
       const daSvuotare = usati.filter(c => svuota.has(c));
-      if (daSvuotare.length && !confirm("Svuotare " + daSvuotare.map(c => "«" + lbl(q.coll, c, q.id) + "»").join(", ") + " in " + sel.length
-        + (sel.length === 1 ? " riga" : " righe") + "? Il valore attuale viene cancellato; potrai controllare e poi premere «Salva»."))
+      if (daSvuotare.length && !(await conferma("Svuotare " + daSvuotare.map(c => "«" + lbl(q.coll, c, q.id) + "»").join(", ") + " in " + sel.length
+        + (sel.length === 1 ? " riga" : " righe") + "? Il valore attuale viene cancellato; potrai controllare e poi premere «Salva».", { titolo: "Modifica di gruppo", si: "Svuota", pericolo: true })))
         return "Nessuna modifica applicata.";
       for (const r of sel) { const d = S.dirty.get(r.key) || { coll: q.coll, id: r.e.id, campi: {} };
         for (const c of usati) d.campi[c] = svuota.has(c) ? null : valori[c]; S.dirty.set(r.key, d); }

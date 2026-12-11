@@ -189,7 +189,8 @@ async function caricaPratiche() {
 }
 async function apri(id, sel) {
   if (S.writeBusy) { msg("Salvataggio in corso: attendi prima di cambiare pratica.", "e"); return; }
-  if (nMod() && !confirm("Ci sono modifiche non salvate: continuare senza salvarle?")) return;
+  if (nMod() && !(await conferma("Ci sono modifiche non salvate: continuare senza salvarle?", { titolo: "Modifiche non salvate", si: "Continua senza salvare", pericolo: true }))) return;
+  if (S.writeBusy) return;
   S.gen++;   // invalida le risposte asincrone (es. codice fiscale) richieste per la pratica precedente
   S.dirty.clear(); S.nuove.clear(); S.dichDirty.clear(); S.supDirty.clear(); S.riga = null; S.tab = "dati"; S.salvata = null; S.allegati = null;
   S.fornitoreDirty = {}; S.griglia = null;

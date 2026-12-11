@@ -143,7 +143,7 @@ function insDati(ins) {
     const nomeRiga = etichetta(q.coll, r.e), posRiga = righeQuadro(q).findIndex(x => x.key === r.key) + 1;
     const descr = nomeRiga && nomeRiga !== r.e.id ? "«" + nomeRiga + "»" : posRiga ? "n. " + posRiga : "selezionata";
     const el = opsEliminazione(q.coll, id);
-    if (confirm("Eliminare la riga " + descr + " dal quadro " + q.id + (q.titolo ? " (" + q.titolo + ")" : "") + "?" + el.nota)) await salvaOps(el.ops, () => {
+    if (await conferma("Eliminare la riga " + descr + " dal quadro " + q.id + (q.titolo ? " (" + q.titolo + ")" : "") + "?" + el.nota, { titolo: "Elimina la riga", si: "Elimina", pericolo: true })) await salvaOps(el.ops, () => {
       S.dirty.delete(r.key); S.supDirty.delete(supKey); S.riga = null;
     });
   } }, "Elimina riga"));
@@ -308,7 +308,8 @@ async function insCronologia(ins, attiva = () => true) {
   for (const x of lista.slice().reverse()) {
     const b = x.n !== S.P.revisione ? h("button", { class: "gh spazio-su", onclick: async () => {
       if (S.writeBusy || nMod()) return msg("Completa il salvataggio delle modifiche prima di ripristinare una revisione.", "e");
-      if (!confirm("Creare una nuova revisione con i dati della n. " + x.n + "?")) return;
+      if (!(await conferma("Creare una nuova revisione con i dati della n. " + x.n + "?", { titolo: "Ripristina la revisione", si: "Crea la revisione" }))) return;
+      if (S.writeBusy || nMod()) return msg("Completa il salvataggio delle modifiche prima di ripristinare una revisione.", "e");
       S.writeBusy = true; aggiornaBottoni();
       try { await post("/api/pratiche/" + S.P.pratica_id + "/ripristina", { revisione_attesa: S.P.revisione, a_revisione: x.n }); const dc = document.getElementById("dCronologia"); if (dc) dc.close(); await ricarica(); render(); msg("Dati della revisione " + x.n + " ripristinati in una nuova revisione.", "o"); } catch (e) { msg(e.message, "e"); }
       finally { S.writeBusy = false; aggiornaBottoni(); } } }, "Ripristina") : null;
@@ -517,7 +518,8 @@ async function renderInvio(ins, ex, ct) {
       // 11/12/2026: il pulsante non mostra soltanto le istruzioni, registra il tentativo d'invio reale (stato «attesa invio
       // manuale»): il nome lo dice e si chiede conferma, perche' fino all'esito non si prepara un'altra copia
       h("button", { class: "gh", id: "avvia_invio_reale", disabled: OCCUPATI.has("trasmetti"), title: "Il programma non trasmette nulla: registra che invii questa copia con Desktop Telematico o Entratel e mostra i passi",
-        onclick: ev => { if (confirm("Il programma non trasmette nulla: registra che stai per inviare questa copia con Desktop Telematico o Entratel e ti mostra i passi da seguire.\n\nFinché non registri l'esito (protocollo, file .esi o invio non avvenuto) non potrai preparare un'altra copia.\n\nContinuare?")) return chiama("trasmetti", "/api/invio/" + c.job_id + "/trasmetti", { chiave_richiesta: "t-" + crypto.randomUUID(), modalita: "manuale" }, r => r.avvertenza)(ev); } },
+        onclick: async ev => { const b = ev.currentTarget;   // dopo l'attesa l'evento non ha piu' il pulsante: occupato() lo disattiva cosi'
+          if (await conferma("Il programma non trasmette nulla: registra che stai per inviare questa copia con Desktop Telematico o Entratel e ti mostra i passi da seguire.\n\nFinché non registri l'esito (protocollo, file .esi o invio non avvenuto) non potrai preparare un'altra copia.\n\nContinuare?", { titolo: "Invio con Desktop Telematico", si: "Continua" })) return chiama("trasmetti", "/api/invio/" + c.job_id + "/trasmetti", { chiave_richiesta: "t-" + crypto.randomUUID(), modalita: "manuale" }, r => r.avvertenza)({ currentTarget: b }); } },
         "Avvia l'invio reale con Desktop Telematico…")));
   }
   if (tentativo && ["esito_incerto", "in_trasmissione", "attesa_invio_manuale"].includes(tentativo.dettaglio.stato)) {
@@ -544,7 +546,7 @@ async function renderInvio(ins, ex, ct) {
       };
       ins.append(protocollo, fonte, h("div", { class: "az" },
         h("button", { onclick: () => registra(false) }, "Registra protocollo"),
-        h("button", { onclick: () => { if (confirm("Hai verificato che questo invio non è avvenuto?")) registra(true); } }, "Registra invio non avvenuto")),
+        h("button", { onclick: async () => { if (await conferma("Hai verificato che questo invio non è avvenuto?", { titolo: "Invio non avvenuto", si: "Sì, registra" })) registra(true); } }, "Registra invio non avvenuto")),
         zonaTrascina(h("div", { class: "az" }, esi, h("button", { class: "gh", disabled: OCCUPATI.has("riconcilia"), onclick: registraEsi }, "Registra file .esi"))));
     }
   }

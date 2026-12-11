@@ -5,6 +5,7 @@
 // conferma alla chiusura delle Impostazioni, «successioni.ultima» dopo la conferma, Ctrl+G senza prompt(). Nessun invio.
 // Uso: node gui_review4.js [url]  (server sintetico: tests/e2e/server.py, porta 8813)
 const assert = require("node:assert/strict");
+const C = require("./conferme");   // risposte alla finestra di conferma del programma
 
 const CONTRASTO = `(sel => {
   const cv = document.createElement("canvas"); cv.width = cv.height = 1; const cx = cv.getContext("2d", { willReadFrequently: true });
@@ -135,15 +136,15 @@ async function run(page, url = "http://127.0.0.1:8813/?t=t0k") {
   await page.click("#bImpost"); await page.waitForSelector("#imp[open] #aspetto_nome_studio");
   await page.fill("#aspetto_nome_studio", "Studio di prova e2e");
   let domanda = "";
-  page.once("dialog", d => { domanda = d.message(); d.dismiss(); });
-  await page.click("#iChiudi");
+  const c1 = await C.una(page, d => { domanda = d.message(); d.dismiss(); });
+  await page.click("#iChiudi"); await c1.fatta;
   assert.match(domanda, /modifiche non salvate nelle Impostazioni/);
   assert.equal(await page.isVisible("#imp[open]"), true, "annullando resta aperta");
-  page.once("dialog", d => d.dismiss());
-  await page.keyboard.press("Escape");
+  const c2 = await C.una(page, d => d.dismiss());
+  await page.keyboard.press("Escape"); await c2.fatta;
   await page.waitForTimeout(200);
   assert.equal(await page.isVisible("#imp[open]"), true, "Esc annullato: resta aperta");
-  page.once("dialog", d => d.accept());
+  await C.una(page, d => d.accept());
   await page.click("#iChiudi");
   await page.waitForFunction(() => !document.querySelector("#imp[open]"));
   // l'evento «close» del dialogo (che ripristina l'aspetto salvato) arriva dopo che l'attributo open e' tolto: si aspetta il titolo
@@ -155,7 +156,7 @@ async function run(page, url = "http://127.0.0.1:8813/?t=t0k") {
   await page.evaluate(() => scegliQuadro("EC"));
   await page.click('#vista tbody tr[data-key="e:beni:b_rev4000003"]');
   await page.fill('#ins [name="particella"]', "77");
-  page.once("dialog", d => d.dismiss());
+  await C.una(page, d => d.dismiss());
   await page.evaluate(id => apri(id), altraPid);
   assert.equal(await page.evaluate(() => localStorage.getItem("successioni.ultima")), pid, "ultima invariata se l'apertura e' annullata");
   await page.evaluate(() => { S.dirty.clear(); });

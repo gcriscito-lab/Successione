@@ -135,7 +135,7 @@ def test_pulsante_invio_reale_dice_cosa_fa_e_chiede_conferma():
     assert "Istruzioni per l'invio reale" not in js
     i = js.index("Avvia l'invio reale con Desktop Telematico")
     blocco = js[js.rindex("avvia_invio_reale", 0, i):i]
-    assert "confirm(" in blocco and 'modalita: "manuale"' in blocco
+    assert "await conferma(" in blocco and 'modalita: "manuale"' in blocco
 
 
 # ------------------------------------------------------------------------------------------- 4. allegati nel quadro EG

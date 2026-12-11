@@ -320,7 +320,7 @@ async function sezioneAlbero(pid) {
     try {
       let r = await post("/api/pratiche/" + pid + "/albero-genealogico", {});
       if (r.esito === "conferma_richiesta") {
-        if (!confirm("Il rigo EG6 contiene un albero caricato a mano (" + r.manuali.map(x => x.nome).join(", ") + "). Sostituirlo con l'albero generato dai dati? Il file caricato resta fra i documenti della pratica.")) return;
+        if (!(await conferma("Il rigo EG6 contiene un albero caricato a mano (" + r.manuali.map(x => x.nome).join(", ") + "). Sostituirlo con l'albero generato dai dati? Il file caricato resta fra i documenti della pratica.", { titolo: "Albero genealogico", si: "Sostituisci" }))) return;
         r = await post("/api/pratiche/" + pid + "/albero-genealogico", { sostituisci_manuale: true });
       }
       await ricarica(); render();
@@ -365,7 +365,7 @@ async function renderAllegati(main) {
       // rigo EG6: un solo albero. Il file caricato prende il posto di quello presente (generato: senza chiedere; caricato a mano: con conferma)
       const eg6 = selTipo.value === "AlberoGenealogico" ? refs.find(r => r.tipo_eg === "AlberoGenealogico") : null;
       const prec = eg6 ? a.find(y => y.id === eg6.allegato_id) : null, precGenerato = !!(prec && (prec.analisi || {}).generato);
-      if (eg6 && !precGenerato && !confirm("Il rigo EG6 contiene già un albero caricato a mano. Sostituirlo con il nuovo file? Il file precedente resta fra i documenti della pratica.")) return;
+      if (eg6 && !precGenerato && !(await conferma("Il rigo EG6 contiene già un albero caricato a mano. Sostituirlo con il nuovo file? Il file precedente resta fra i documenti della pratica.", { titolo: "Albero genealogico", si: "Sostituisci" }))) return;
       ev.target.disabled = true;
       try {
         const fd = new FormData(); fd.append("file", file); fd.append("tipo_eg", selTipo.value); fd.append("finalita", $("#fin").value);
@@ -397,10 +397,10 @@ async function renderAllegati(main) {
   if (liberi.length) {
     const doppi = liberi.some(x => x.ruolo === "derivato" || a.some(y => y.origine_id === x.id));
     const ul = h("ul", { class: "elenco-azioni" }, liberi.map(x => h("li", {}, x.nome + " — " + (x.ruolo === "originale" ? (a.some(y => y.origine_id === x.id) ? "originale già convertito" : "originale non usato") : "copia PDF/A non usata") + " ",
-      h("button", { class: "gh", onclick: async () => { if (!confirm("Eliminare il file «" + x.nome + "» dall'archivio della pratica?")) return; try { await api("/api/allegati/" + x.id + "/elimina", { method: "POST" }); msg("File eliminato.", "o"); renderVista(); } catch (e) { msg(e.message, "e"); } } }, "Elimina"))));
+      h("button", { class: "gh", onclick: async () => { if (!(await conferma("Eliminare il file «" + x.nome + "» dall'archivio della pratica?", { titolo: "Elimina il file", si: "Elimina", pericolo: true }))) return; try { await api("/api/allegati/" + x.id + "/elimina", { method: "POST" }); msg("File eliminato.", "o"); renderVista(); } catch (e) { msg(e.message, "e"); } } }, "Elimina"))));
     main.append(h("section", { class: "grp" }, h("h2", {}, "File non usati nel quadro EG (" + liberi.length + ")"),
       doppi ? h("div", { class: "barra dentro" }, h("button", { class: "pil", onclick: async () => {
-        if (!confirm("Tenere una sola versione PDF/A per documento ed eliminare doppioni e originali già convertiti?")) return;
+        if (!(await conferma("Tenere una sola versione PDF/A per documento ed eliminare doppioni e originali già convertiti?", { titolo: "Rimuovi doppioni", si: "Rimuovi", pericolo: true }))) return;
         try { const r = await post("/api/pratiche/" + pid + "/allegati/riordina", {}); await ricarica(); render(); msg("Eliminati " + r.rimossi.length + " file doppi o già convertiti.", "o"); } catch (e) { msg(e.message, "e"); } } }, "Rimuovi doppioni")) : null,
       ul));
   }

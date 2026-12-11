@@ -3,6 +3,7 @@
 // Il pulsante del quadro EG genera il PDF, lo collega all'unico rigo EG6 e mostra l'anteprima; un albero caricato a mano non si
 // sostituisce senza conferma e il file resta fra i documenti. Uso: node gui_albero.js [url]  (server tests/e2e/server.py, porta 8813)
 const assert = require("node:assert/strict");
+const C = require("./conferme");   // risposte alla finestra di conferma del programma
 async function run(page, url = "http://127.0.0.1:8813/?t=t0k") {
   const errori = []; page.on("pageerror", e => errori.push(String(e)));
   await page.goto(url);
@@ -46,12 +47,12 @@ async function run(page, url = "http://127.0.0.1:8813/?t=t0k") {
   const dopoManuale = await page.evaluate(async id => (await api("/api/pratiche/" + id)).dati.documenti_ref.filter(r => r.tipo_eg === "AlberoGenealogico").length, pid);
   assert.equal(dopoManuale, 1, "il file caricato prende il posto dell'albero generato");
   let domanda = "";
-  page.once("dialog", d => { domanda = d.message(); d.dismiss(); });
-  await page.click("#albero_genera");
+  const c1 = await C.una(page, d => { domanda = d.message(); d.dismiss(); });
+  await page.click("#albero_genera"); await c1.fatta;
   await page.waitForFunction(() => !document.querySelector("#albero_genera").disabled);
   assert.match(domanda, /caricato a mano/);
   assert.match(await page.textContent("#albero_stato"), /caricato a mano/, "senza conferma resta l'albero manuale");
-  page.once("dialog", d => d.accept());
+  await C.una(page, d => d.accept());
   await page.click("#albero_genera");
   await page.waitForFunction(() => /generato dai dati attuali/.test((document.querySelector("#albero_stato") || {}).textContent || ""), null, { timeout: 60000 });
   const fine = await page.evaluate(async id => {

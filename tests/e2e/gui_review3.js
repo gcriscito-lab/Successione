@@ -4,6 +4,7 @@
 // passo da correggere, pratiche non mostrate). Nessun controllo ufficiale o invio.
 // Uso: node gui_review3.js [url]  (server sintetico: tests/e2e/server.py, porta 8813)
 const assert = require("node:assert/strict");
+const C = require("./conferme");   // risposte alla finestra di conferma del programma
 async function run(page, url = "http://127.0.0.1:8813/?t=t0k") {
   const errori = []; page.on("pageerror", e => errori.push(String(e)));
   await page.goto(url);
@@ -36,11 +37,11 @@ async function run(page, url = "http://127.0.0.1:8813/?t=t0k") {
   // svuotare richiede la scelta esplicita e una conferma che dice quante righe; annullando non cambia nulla
   await page.check('#dGruppo input[data-svuota="quota_defunto"]');
   let domanda = "";
-  page.once("dialog", d => { domanda = d.message(); d.dismiss(); });
-  await page.click("#dGruppo button.pil");
+  const c1 = await C.una(page, d => { domanda = d.message(); d.dismiss(); });
+  await page.click("#dGruppo button.pil"); await c1.fatta;
   assert.match(domanda, /^Svuotare «.+» in 2 righe\?/);
   assert.deepEqual(await sporchi(), [], "conferma annullata: nessuna modifica");
-  page.once("dialog", d => d.accept());
+  await C.una(page, d => d.accept());
   await page.click("#dGruppo button.pil");
   await page.waitForFunction(() => !document.querySelector("#dGruppo[open]"));
   assert.deepEqual(await sporchi(), [["b_casa0001", null], ["b_casa0002", null]], "svuotato solo dopo la conferma");

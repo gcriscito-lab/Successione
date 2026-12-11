@@ -170,6 +170,27 @@ function msg(t, tipo) {
   if (t) m.append(h("span", { class: "mt" }, t), h("button", { class: "x", "aria-label": "Chiudi il messaggio", title: "Chiudi", onclick: () => msg("") }));
 }
 
+/* 11/12/2026: domanda di conferma disegnata dal programma al posto di confirm(). Nella finestra del programma (WebView2) il
+   riquadro del motore portava come intestazione «127.0.0.1:porta» e non si poteva cambiare. Restituisce Promise<boolean>.
+   Esc e «no» = false. Per le azioni che cancellano (pericolo) il fuoco parte da «no», come scelta prudente. */
+function conferma(testo, { titolo = "Conferma", si = "OK", no = "Annulla", pericolo = false } = {}) {
+  return new Promise(risolvi => {
+    const prima = document.activeElement;
+    const bNo = h("button", { type: "button", class: "gh", "data-risposta": "no" }, no);
+    const bSi = h("button", { type: "button", class: "pil" + (pericolo ? " pil-pericolo" : ""), "data-risposta": "si" }, si);
+    const d = h("dialog", { id: "dConferma", class: "dlg-conferma", role: "alertdialog", "aria-labelledby": "dConfermaT", "aria-describedby": "dConfermaTesto" },
+      h("form", { method: "dialog", onsubmit: ev => ev.preventDefault() }, h("h2", { id: "dConfermaT" }, titolo), h("p", { id: "dConfermaTesto" }, testo),
+        h("div", { class: "wiz-az" }, bNo, h("span", { class: "sp" }), bSi)));
+    let esito = false;
+    const chiudi = v => { esito = v; if (d.open) d.close(); };
+    bSi.addEventListener("click", () => chiudi(true)); bNo.addEventListener("click", () => chiudi(false));
+    d.addEventListener("cancel", ev => { ev.preventDefault(); chiudi(false); });     // Esc
+    d.addEventListener("keydown", ev => ev.stopPropagation());                      // le scorciatoie della pagina restano ferme
+    d.addEventListener("close", () => { d.remove(); if (prima && prima.isConnected && prima.focus) prima.focus({ preventScroll: true }); risolvi(esito); });
+    document.body.append(d); d.showModal(); (pericolo ? bNo : bSi).focus();
+  });
+}
+
 /* ---------- valori ---------- */
 /* Date: all'utente GG/MM/AAAA, nella pratica AAAA-MM-GG (convertite PRIMA dell'invio). Un testo non riconoscibile resta com'e'
    e il server risponde con il formato atteso. */

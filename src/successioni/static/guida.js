@@ -43,7 +43,7 @@ function strumentiStudio(pid) {
 }
 async function copiaAnonima(pid) {
   if (nMod()) return msg('Salva prima le modifiche: la copia parte dai dati salvati.', 'e');
-  if (!confirm('Creare una NUOVA pratica con nomi, codici fiscali, indirizzi e riferimenti catastali di fantasia? Questa pratica non cambia; gli allegati non vengono copiati.')) return;
+  if (!(await conferma('Creare una NUOVA pratica con nomi, codici fiscali, indirizzi e riferimenti catastali di fantasia? Questa pratica non cambia; gli allegati non vengono copiati.', { titolo: 'Copia anonima', si: 'Crea la copia' }))) return;
   try {
     const r = await post('/api/pratiche/' + pid + '/copia-anonima', { chiave: crypto.randomUUID() });
     await caricaPratiche();
@@ -85,7 +85,7 @@ function apriPreventivo() {
     return salvaOps([{ op: 'set', sezione: 'note', campi: { preventivo: raccogli() } }]);
   };
   let firma = null;
-  const chiudi = () => { if (JSON.stringify(raccogli()) !== firma && !confirm("Ci sono modifiche non salvate nel preventivo. Chiudere senza salvarle?")) return; d.close(); };
+  const chiudi = async () => { if (JSON.stringify(raccogli()) !== firma && !(await conferma("Ci sono modifiche non salvate nel preventivo. Chiudere senza salvarle?", { titolo: "Preventivo", si: "Chiudi senza salvare", no: "Continua a modificare", pericolo: true }))) return; d.close(); };
   d.oncancel = ev => { ev.preventDefault(); chiudi(); };   // Esc: stessa conferma di «Chiudi»
   const vedi = tipo => async () => { if (await salva()) { d.close(); anteprima('/api/pratiche/' + S.P.pratica_id + '/preventivo?tipo=' + tipo, tipo === 'parcella' ? 'Parcella' : 'Preventivo'); } };
   d.replaceChildren(h('form', { method: 'dialog', onkeydown: invioNonChiude },
@@ -325,8 +325,8 @@ function apriCalcolatrice() {
       h("div", { class: "calc-corpo" }, h("div", { class: "calc-dati", id: "calcDati" }), h("div", { class: "calc-ris", id: "calcRis" })),
       h("p", { class: "vh", id: "calcAnnuncio", "aria-live": "polite" }),
       h("div", { class: "wiz-az" },
-        h("button", { type: "button", class: "gh", id: "calcAzzera", onclick: () => {
-          if (!uguale(CALC.dati, calcNuovi()) && !confirm("Azzerare la calcolatrice? I dati inseriti andranno persi.")) return;
+        h("button", { type: "button", class: "gh", id: "calcAzzera", onclick: async () => {
+          if (!uguale(CALC.dati, calcNuovi()) && !(await conferma("Azzerare la calcolatrice? I dati inseriti andranno persi.", { titolo: "Calcolatrice", si: "Azzera", pericolo: true }))) return;
           CALC.dati = calcNuovi(); CALC.ultimo = null; calcDisegnaDati(); calcEsegui(); } }, "Azzera"),
         h("span", { class: "sp" }),
         h("button", { class: "gh" }, "Chiudi"),

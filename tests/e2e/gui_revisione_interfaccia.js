@@ -5,10 +5,15 @@
 // grid, menu Operazioni come semplice disclosure, errori collegati al campo, selezione di una riga senza ridisegnare tutta la vista.
 // Uso: node gui_revisione_interfaccia.js [url]  (server sintetico: tests/e2e/server.py, porta 8813)
 const assert = require("node:assert/strict");
+const C = require("./conferme");   // risposte alla finestra di conferma del programma
 async function run(page, url = "http://127.0.0.1:8813/?t=t0k") {
   const errori = []; page.on("pageerror", e => errori.push(String(e)));
   const domande = []; let risposta = "dismiss";
   page.on("dialog", d => { domande.push(d.message()); (risposta === "accept" ? d.accept() : d.dismiss()).catch(() => {}); });
+  await C.sempre(page, d => { domande.push(d.message()); return risposta === "accept" ? d.accept() : d.dismiss(); });
+  // la finestra del programma risponde dopo l'azione: aspetta la domanda e la sua chiusura
+  const chiesta = async () => { for (let i = 0; i < 200 && !domande.length; i++) await page.waitForTimeout(25);
+    await page.waitForFunction(() => !document.getElementById("dConferma")); return domande.pop() || ""; };
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto(url);
   await page.waitForFunction(() => typeof S !== "undefined" && S.schema);
@@ -21,12 +26,12 @@ async function run(page, url = "http://127.0.0.1:8813/?t=t0k") {
   await page.click("#homeNuova"); await page.waitForSelector("#wiz[open] #w_cognome");
   await page.fill("#w_cognome", "ROSSI");
   await page.keyboard.press("Escape");
-  assert.match(domande.pop() || "", /dati inseriti andranno persi/);
+  assert.match(await chiesta(), /dati inseriti andranno persi/);
   assert.ok(await page.isVisible("#wiz[open]"), "rifiutata la conferma, la procedura resta aperta");
   assert.equal(await page.inputValue("#w_cognome"), "ROSSI");
   await page.click("#wAnnulla");
-  assert.match(domande.pop() || "", /dati inseriti andranno persi/);
-  risposta = "accept"; await page.click("#wAnnulla"); domande.pop(); risposta = "dismiss";
+  assert.match(await chiesta(), /dati inseriti andranno persi/);
+  risposta = "accept"; await page.click("#wAnnulla"); await chiesta(); risposta = "dismiss";
   await page.waitForFunction(() => !document.querySelector("#wiz[open]"));
 
   // 16 e 15. calcolatrice: «Azzera» con dati chiede conferma; primario su «Crea»; dettagli aperti restano aperti; annuncio del totale
@@ -45,7 +50,7 @@ async function run(page, url = "http://127.0.0.1:8813/?t=t0k") {
   assert.equal(await page.$eval("#calcRis details.calc-erede-ris", d => d.open), true, "il dettaglio dell'erede resta aperto");
   assert.match(await page.textContent("#calcAnnuncio"), /^Totale stimato: /);
   await page.click("#calcAzzera");
-  assert.match(domande.pop() || "", /Azzerare la calcolatrice/);
+  assert.match(await chiesta(), /Azzerare la calcolatrice/);
   assert.equal(await page.inputValue("#calcData"), "2025-03-10", "rifiutata la conferma, i dati restano");
   await page.click("#dCalc .wiz-az button:has-text('Chiudi')");
   await page.waitForFunction(() => !document.querySelector("#dCalc[open]"));
@@ -85,16 +90,16 @@ async function run(page, url = "http://127.0.0.1:8813/?t=t0k") {
   assert.ok(await page.isVisible("dialog.dlg-op[open]"), "Invio su una casella non applica");
   await page.keyboard.press("Space");
   await page.click("dialog.dlg-op[open] button:has-text('Annulla')");
-  assert.match(domande.pop() || "", /Chiudere senza applicare/);
+  assert.match(await chiesta(), /Chiudere senza applicare/);
   assert.ok(await page.isVisible("dialog.dlg-op[open]"));
-  risposta = "accept"; await page.keyboard.press("Escape"); domande.pop(); risposta = "dismiss";
+  risposta = "accept"; await page.keyboard.press("Escape"); await chiesta(); risposta = "dismiss";
   await page.waitForFunction(() => !document.querySelector("dialog.dlg-op[open]"));
   assert.equal(await page.evaluate(() => document.activeElement && document.activeElement.tagName), "SUMMARY", "il focus torna su «Operazioni»");
 
   // 9. «Controlla» con modifiche in sospeso chiede prima di salvare
   await page.locator("#ins input[name=comune]").fill("MILANO CENTRO");
   await page.click("#bControlla");
-  assert.match(domande.pop() || "", /salva prima la modifica in sospeso/);
+  assert.match(await chiesta(), /salva prima la modifica in sospeso/);
   assert.ok(await page.evaluate(() => nMod() > 0), "rifiutato: nulla e' stato salvato");
   await page.evaluate(() => { S.dirty.clear(); render(); });
 
@@ -126,9 +131,9 @@ async function run(page, url = "http://127.0.0.1:8813/?t=t0k") {
   await page.click("#bPreventivo"); await page.waitForSelector("#dPreventivo[open]");
   await page.fill("#dPreventivo tbody tr:nth-child(1) td:nth-child(2) input", "500");
   await page.keyboard.press("Escape");
-  assert.match(domande.pop() || "", /modifiche non salvate nel preventivo/);
+  assert.match(await chiesta(), /modifiche non salvate nel preventivo/);
   assert.ok(await page.isVisible("#dPreventivo[open]"));
-  risposta = "accept"; await page.click("#prevChiudi"); domande.pop(); risposta = "dismiss";
+  risposta = "accept"; await page.click("#prevChiudi"); await chiesta(); risposta = "dismiss";
   await page.waitForFunction(() => !document.querySelector("#dPreventivo[open]"));
   assert.equal(await page.evaluate(() => (S.P.dati.note || {}).preventivo), undefined, "nulla salvato");
 

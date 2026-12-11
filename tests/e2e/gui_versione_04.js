@@ -3,9 +3,11 @@
 // e fonti, preventivo e parcella, copia anonima, elenco delle pratiche in CSV.
 // Uso: node gui_versione_04.js [url]  (server sintetico: tests/e2e/server.py, porta 8813)
 const assert = require("node:assert/strict");
+const C = require("./conferme");   // risposte alla finestra di conferma del programma
 async function run(page, url = "http://127.0.0.1:8813/?t=t0k") {
   const errori = []; page.on("pageerror", e => errori.push(String(e)));
   page.on("dialog", d => d.accept());
+  await C.sempre(page, d => d.accept());
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto(url);
   await page.waitForFunction(() => typeof S !== "undefined" && S.schema);

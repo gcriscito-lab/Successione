@@ -4,9 +4,11 @@
 // aiuto piu' piccolo dell'etichetta e allineato al testo della casella; linguette del pannello opache; riga vuota alta come le altre.
 // Uso: node gui_moduli.js [url]  (server sintetico: tests/e2e/server.py, porta 8813)
 const assert = require("node:assert/strict");
+const C = require("./conferme");   // risposte alla finestra di conferma del programma
 async function run(page, url = "http://127.0.0.1:8813/?t=t0k") {
   const errori = []; page.on("pageerror", e => errori.push(String(e)));
   page.on("dialog", d => d.dismiss().catch(() => {}));
+  await C.sempre(page, d => d.dismiss());
   const esiti = {};
   for (const [w, hh] of [[1440, 900], [1920, 1080]]) {
     await page.setViewportSize({ width: w, height: hh });

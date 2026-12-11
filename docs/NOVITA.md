@@ -1,5 +1,12 @@
 Novità del programma (le più recenti in alto)
 
+11 dicembre 2026 — domande di conferma nella finestra del programma
+- Le domande prima di un'azione (eliminare una riga o un file, chiudere senza salvare, ripristinare una revisione, avviare
+  l'invio…) compaiono in una finestra del programma con un titolo che dice di che cosa si tratta, invece del riquadro intestato
+  «127.0.0.1» seguito da un numero. Il pulsante dice l'azione («Elimina», «Chiudi senza salvare», «Salva e controlla»). Per le
+  azioni che cancellano il pulsante è rosso e il cursore parte da «Annulla». Esc vale come «Annulla».
+- Imposte e file telematico non cambiano.
+
 11 dicembre 2026 — versione 0.5.0
 Contiene tutte le novità dal 9 novembre all'11 dicembre. Quelle con una data propria sono descritte qui sotto; le altre sono
 elencate in questa voce. Cambiano due regole, provate con il controllo ufficiale sul PC su dati di prova: il valore catastale

@@ -70,12 +70,12 @@ function disegnaGriglia(box, G) {
   if (altre) box.append(h("div", { class: "nota" }, "Ci sono modifiche non salvate fuori dalla griglia: salvale per vederle qui e scrivere le quote. ",
     h("button", { class: "gh", type: "button", onclick: () => salvaTutto() }, "Salva")));
   if (superata && !altre) box.append(h("div", { class: "nota" }, "La pratica è cambiata dopo l'apertura della griglia. ",
-    h("button", { class: "gh", type: "button", onclick: () => { if (!G.mod.size || confirm("Le quote scritte nella griglia e non salvate andranno perse. Continuare?")) { S.griglia = null; render(); } } }, "Ricarica la griglia")));
+    h("button", { class: "gh", type: "button", onclick: async () => { if (!G.mod.size || await conferma("Le quote scritte nella griglia e non salvate andranno perse. Continuare?", { titolo: "Ricarica la griglia", si: "Ricarica", pericolo: true })) { S.griglia = null; render(); } } }, "Ricarica la griglia")));
   if (!righe.length) { box.append(h("p", { class: "mut" }, "Nessun bene nella pratica: la griglia mostra una riga per ogni bene dei quadri dei beni.")); return; }
   if (!colonne.length) { box.append(h("p", { class: "mut" }, "Nessun erede o legatario: aggiungili nel quadro EA, poi torna qui a ripartire i beni.")); return; }
   const nSel = () => [...G.sel].filter(i => righe[i] && righe[i].esito !== "righe_doppie").length;
   const bSalva = h("button", { class: "pil", type: "button", onclick: occupato("griglia-salva", () => salvaGriglia()) }, "Salva le quote");
-  const bAnnulla = h("button", { class: "gh", type: "button", onclick: () => { if (confirm("Annullare le quote scritte nella griglia e non salvate?")) { G.mod.clear(); aggiornaBottoni(); renderSb(); disegnaGriglia(box, G); } } }, "Annulla le modifiche");
+  const bAnnulla = h("button", { class: "gh", type: "button", onclick: async () => { if (await conferma("Annullare le quote scritte nella griglia e non salvate?", { titolo: "Annulla le modifiche", si: "Annulla le modifiche", no: "Tienile", pericolo: true })) { G.mod.clear(); aggiornaBottoni(); renderSb(); disegnaGriglia(box, G); } } }, "Annulla le modifiche");
   const bRip = h("button", { class: "gh", type: "button", onclick: () => ripartizioneGriglia(G, box) }, "Stessa ripartizione sulle righe scelte…");
   const stato = h("span", { class: "mut", "aria-live": "polite" });
   const aggiornaBarra = () => {

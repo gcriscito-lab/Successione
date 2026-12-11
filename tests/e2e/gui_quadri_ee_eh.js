@@ -4,10 +4,12 @@
 // in tabella, niente nomi tecnici; caselle di separazione e unione civile solo con lo stato civile giusto (5, 7).
 // Uso: node gui_quadri_ee_eh.js [url]  (server sintetico: tests/e2e/server.py, porta 8813)
 const assert = require("node:assert/strict");
+const C = require("./conferme");   // risposte alla finestra di conferma del programma
 const path = require("node:path"), fs = require("node:fs");
 async function run(page, url = "http://127.0.0.1:8813/?t=t0k") {
   const errori = []; page.on("pageerror", e => errori.push(String(e)));
   page.on("dialog", d => d.accept().catch(() => {}));
+  await C.sempre(page, d => d.accept());
   const fix = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "..", "build", "gui_review_fixture.json"), "utf8"));
   await page.setViewportSize({ width: 1910, height: 1000 });
   await page.goto(url);

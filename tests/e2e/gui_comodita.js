@@ -4,10 +4,12 @@
 // download (su una cartella di prova vuota, mai quella vera), illustrazioni degli stati vuoti.
 // Uso: node gui_comodita.js [url]  (server sintetico: tests/e2e/server.py, porta 8813)
 const assert = require("node:assert/strict");
+const C = require("./conferme");   // risposte alla finestra di conferma del programma
 const path = require("node:path"), fs = require("node:fs"), os = require("node:os");
 async function run(page, url = "http://127.0.0.1:8813/?t=t0k") {
   const errori = []; page.on("pageerror", e => errori.push(String(e)));
   page.on("dialog", d => d.accept().catch(() => {}));
+  await C.sempre(page, d => d.accept());
   const vuota = fs.mkdtempSync(path.join(os.tmpdir(), "ricevute-e2e-"));
   await page.route("**/api/ricevute-cartella*", r => r.continue({ url: new URL(url).origin + "/api/ricevute-cartella?cartella=" + encodeURIComponent(vuota) }));
   await page.setViewportSize({ width: 1910, height: 1000 });

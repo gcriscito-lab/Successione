@@ -2,6 +2,7 @@
 // R01 (revisione 2026-11-05): una risposta /api/codice-fiscale tardiva non deve scrivere nella pratica aperta dopo.
 // Uso: node gui_cf_tardivo.js [url]  (server sintetico: tests/e2e/server.py, porta 8813)
 const assert = require("node:assert/strict");
+const C = require("./conferme");   // risposte alla finestra di conferma del programma
 async function run(page, url = "http://127.0.0.1:8813/?t=t0k") {
   await page.goto(url);
   await page.waitForFunction(() => typeof S !== "undefined" && S.schema);
@@ -21,7 +22,7 @@ async function run(page, url = "http://127.0.0.1:8813/?t=t0k") {
   const cf = page.locator('#vista [name="codice_fiscale"]').first();
   await cf.fill("RSSMRA40A01H501K"); await cf.blur();
   await ricevuta;
-  page.once("dialog", d => d.accept());
+  await C.una(page, d => d.accept());
   await page.evaluate(id => apri(id), ids[1]);
   assert.equal(await page.evaluate(() => nMod()), 0);
   release();

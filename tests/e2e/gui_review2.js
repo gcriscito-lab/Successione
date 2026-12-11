@@ -4,6 +4,7 @@
    messaggio italiano con server irraggiungibile, conferma di eliminazione con riga e quadro, motivi leggibili, messaggi positivi
    che spariscono da soli. Nessun controllo ufficiale o invio reale. */
 const assert = require('node:assert/strict');
+const C = require('./conferme');   // risposte alla finestra di conferma del programma
 const { chromium } = require('playwright');
 const fixture = JSON.parse(require('node:fs').readFileSync('build/gui_review_fixture.json', 'utf8'));
 const URL = 'http://127.0.0.1:8813/?t=t0k';
@@ -54,14 +55,14 @@ const URL = 'http://127.0.0.1:8813/?t=t0k';
 
     // punto 8: la conferma dice quale riga e in quale quadro
     let testoConferma = '';
-    page.once('dialog', d => { testoConferma = d.message(); d.dismiss(); });
+    const cEl = await C.una(page, d => { testoConferma = d.message(); d.dismiss(); });
     await page.evaluate(async () => {
       await post('/api/pratiche/' + S.P.pratica_id + '/aggiorna', { revisione_attesa: S.P.revisione, chiave: crypto.randomUUID(), operazioni: [
         { op: 'upsert', coll: 'persone', id: 'p_erede0001', campi: { ruolo: 'erede', cognome: 'Erede', nome: 'Prova' } }] });
       await ricarica(); scegliQuadro('EA');
       S.riga = righeQuadro(quadro()).find(r => r.e && r.e.id === 'p_erede0001').key; render();
     });
-    await page.locator('#ins').getByRole('button', { name: 'Elimina riga' }).click();
+    await page.locator('#ins').getByRole('button', { name: 'Elimina riga' }).click(); await cEl.fatta;
     assert.match(testoConferma, /Erede Prova/); assert.match(testoConferma, /quadro EA/);
 
     // punto 6: i percorsi interni diventano quadro, riga e campo

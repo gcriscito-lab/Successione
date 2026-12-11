@@ -4,9 +4,11 @@
 // griglia. Eliminare un bene o un soggetto toglie anche le sue quote, con conferma.
 // Uso: node gui_dv_griglia_righe.js [url]  (server sintetico: tests/e2e/server.py, porta 8813)
 const assert = require("node:assert/strict");
+const C = require("./conferme");   // risposte alla finestra di conferma del programma
 async function run(page, url = "http://127.0.0.1:8813/?t=t0k") {
   const errori = []; page.on("pageerror", e => errori.push(String(e)));
   const conferme = []; page.on("dialog", d => { conferme.push(d.message()); d.accept().catch(() => {}); });
+  await C.sempre(page, d => { conferme.push(d.message()); d.accept(); });
   await page.setViewportSize({ width: 1910, height: 1000 });
   await page.goto(url);
   await page.waitForFunction(() => typeof S !== "undefined" && S.schema);

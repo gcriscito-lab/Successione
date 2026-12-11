@@ -2,6 +2,7 @@
 // Esecuzione con un server sintetico separato: node gui_regressioni.js [url].
 // run(page) e' anche utilizzabile da un runner Playwright gia' avviato.
 const assert = require("node:assert/strict");
+const C = require("./conferme");   // risposte alla finestra di conferma del programma
 
 async function run(page, url = "http://127.0.0.1:8813/?t=t0k") {
   await page.goto(url);
@@ -43,8 +44,8 @@ async function run(page, url = "http://127.0.0.1:8813/?t=t0k") {
     await page.evaluate(() => { S.sel = 'EC'; render(); });
     await page.locator('#vista tbody tr[data-key]').first().click();
     await page.locator('#ins [name="descrizione"]').fill('Modifica non salvata');
-    // Conferma accettata dal test; evita che il runner interattivo sospenda il caso.
-    await page.evaluate(() => { window.__confermaOriginale = window.confirm; window.confirm = () => true; });
+    // Conferma accettata dal test (finestra del programma, non confirm() del motore).
+    await C.una(page, d => d.accept());
     await page.getByRole('button', { name: 'Elimina riga', exact: true }).click();
     await page.waitForFunction(() => !S.writeBusy && S.P.revisione === 2);
     assert.equal(await page.evaluate(() => nMod()), 0);
@@ -95,7 +96,6 @@ async function run(page, url = "http://127.0.0.1:8813/?t=t0k") {
   } finally {
     if (release) release();
     await page.unroute('**/aggiorna');
-    await page.evaluate(() => { if (window.__confermaOriginale) window.confirm = window.__confermaOriginale; });
   }
 }
 // Richiede una pratica sintetica tempestiva con EG1/EG5/EG7 gia' acquisiti.

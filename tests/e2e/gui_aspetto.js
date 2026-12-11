@@ -1,5 +1,6 @@
 "use strict";
 const assert = require('node:assert/strict');
+const C = require('./conferme');   // risposte alla finestra di conferma del programma
 const { chromium } = require('playwright');
 
 (async () => {
@@ -37,8 +38,8 @@ const { chromium } = require('playwright');
     await page.locator('#bImpost').click();
     await page.getByLabel('Tema', { exact: true }).selectOption('seppia');
     // modifica non salvata: «Chiudi» chiede conferma (review 07/11/2026 sera); si conferma di scartarla
-    let domandaImp = ''; page.once('dialog', d => { domandaImp = d.message(); d.accept(); });
-    await page.locator('#iChiudi').click();
+    let domandaImp = ''; const cImp = await C.una(page, d => { domandaImp = d.message(); d.accept(); });
+    await page.locator('#iChiudi').click(); await cImp.fatta;
     assert.match(domandaImp, /modifiche non salvate/);
     await page.waitForFunction(() => document.documentElement.dataset.tema === 'scuro');
     assert.equal(await page.evaluate(() => document.documentElement.dataset.tema), 'scuro');

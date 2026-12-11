@@ -418,6 +418,7 @@ tfoot td.fissa-sx, tfoot td.fissa-dx { z-index:3; }
 .menu-op button:hover, .menu-op button:focus-visible { background:var(--grigio); }
 .menu-op button.separa { margin-top:var(--s-1); border-top:1px solid var(--sep); border-radius:0 0 var(--r1) var(--r1); }
 .menu-op button.pericolo { color:var(--er); }
+dialog.dlg-conferma { width:min(34rem, calc(100vw - 2rem)); } .dlg-conferma #dConfermaTesto { white-space:pre-line; margin:var(--s-2) 0 var(--s-4); }
 .pil.pil-pericolo { background:var(--er-b); border-color:var(--er-b); color:var(--su-er); }
 .pil.pil-pericolo:disabled { opacity:.45; cursor:not-allowed; filter:none; }
 kbd { font-family:var(--f-mono); font-size:var(--fs-s); color:var(--t2); border:1px solid var(--sep-f); border-radius:var(--r0); padding:0 var(--s-1); white-space:nowrap; }

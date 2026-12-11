@@ -43,9 +43,10 @@ function wizHaDati() {
   return ["cognome", "nome", "codice_fiscale", "data_nascita", "luogo_nascita", "provincia_nascita", "data_decesso", "comune_decesso", "provincia_decesso"]
     .some(k => String(d[k] || "").trim()) || (W.extra && W.extra.length > 0) || (d.tipo && d.tipo !== "originaria");
 }
-function wizChiudi() {
+async function wizChiudi() {
   if (W.busy) return;
-  if (wizHaDati() && !confirm("Chiudere la procedura? I dati inseriti andranno persi.")) return;
+  if (wizHaDati() && !(await conferma("Chiudere la procedura? I dati inseriti andranno persi.", { titolo: "Nuova dichiarazione", si: "Chiudi la procedura", no: "Continua", pericolo: true }))) return;
+  if (W.busy) return;
   $("#wiz").close();
 }
 async function wizAvanti() {
@@ -223,8 +224,8 @@ function impFirma() {
   const voci = (IMP.voci || []).filter(v => v.modificabile).map(v => { const el = document.getElementById("imp_" + v.chiave); return el ? el.value.trim() : ""; });
   return JSON.stringify([IMP.aspetto, IMP.profilo, IMP.intestazione, IMP.preferenze, IMP.rubrica, voci]);
 }
-function impChiudi() {
-  if (IMP.firma && impFirma() !== IMP.firma && !confirm("Ci sono modifiche non salvate nelle Impostazioni. Chiudere senza salvarle?")) return false;
+async function impChiudi() {
+  if (IMP.firma && impFirma() !== IMP.firma && !(await conferma("Ci sono modifiche non salvate nelle Impostazioni. Chiudere senza salvarle?", { titolo: "Impostazioni", si: "Chiudi senza salvare", no: "Continua a modificare", pericolo: true }))) return false;
   $("#imp").close(); return true;
 }
 async function impApri() {
@@ -341,15 +342,16 @@ $("#bGenera").onclick = vaiFile;
 $("#bControlla").onclick = async () => {
   if (!S.P) return;
   const n = nMod();
-  if (n && !confirm("Per controllare, il programma salva prima " + (n === 1 ? "la modifica in sospeso" : "le " + n + " modifiche in sospeso") + ". Continuare?")) return;
+  if (n && !(await conferma("Per controllare, il programma salva prima " + (n === 1 ? "la modifica in sospeso" : "le " + n + " modifiche in sospeso") + ". Continuare?", { titolo: "Controlla", si: "Salva e controlla" }))) return;
   if (n && !(await salvaTutto())) return;
   try { S.Q = await api("/api/pratiche/" + S.P.pratica_id + "/quadri"); } catch (e) { msg("Controllo non eseguito. " + e.message, "e"); return; }
   vaiControlli();
 };
 $('#homeNuova').onclick = wizApri;
 $('#homeImporta').onclick = () => $('#fImporta').click();
-$('#bHome').onclick = () => {
-  if (S.writeBusy || (nMod() && !confirm('Ci sono modifiche non salvate. Tornare alla pagina iniziale senza salvarle?'))) return;
+$('#bHome').onclick = async () => {
+  if (S.writeBusy || (nMod() && !(await conferma('Ci sono modifiche non salvate. Tornare alla pagina iniziale senza salvarle?', { titolo: 'Modifiche non salvate', si: 'Torna senza salvare', pericolo: true })))) return;
+  if (S.writeBusy) return;
   chiudiPraticaAperta();
 };
 /* Torna alla pagina iniziale senza la pratica (anche dopo averla eliminata: «Elimina la pratica…», quadri.js). */
