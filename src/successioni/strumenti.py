@@ -155,12 +155,12 @@ def istruzioni_invio(nome_file: str | None = None, impronta: str | None = None, 
     righe = ["Invio da eseguire con gli strumenti ufficiali (questo programma NON trasmette e non usa le tue credenziali):"]
     passi: list[list[str]] = []   # numerati alla fine: il passo di Multifile c'e' solo se lo strumento e' presente (11/12/2026)
     passi.append(["Usa la copia congelata" + (f", cioe' il file «{nome_file}»" if nome_file else "") + ", che scarichi con «Scarica la "
-                  "copia congelata»: senza rinominarlo e senza modificarlo. Non usare gli altri file scaricati prima (XML della "
-                  "revisione, file controllato .dcm)." + (f" Impronta di controllo del file: {impronta}." if impronta else "")])
+                  "copia congelata»: senza rinominarlo e senza modificarlo. Non usare file scaricati in precedenza, per esempio "
+                  "l'XML di un'altra revisione." + (f" Impronta di controllo del file: {impronta}." if impronta else "")])
     if percorso_xml:
         passi[-1].append(f"   XML: {percorso_xml}")
     if percorso_dcm:
-        passi[-1].append(f"   File controllato (.dcm): {percorso_dcm}")
+        passi[-1].append(f"   File controllato di questa copia (.dcm): {percorso_dcm}")
     if dt["cartella"]:
         passi.append([f"Desktop Telematico ({'impostato' if dt['origine'] == 'impostazione' else 'rilevato'}): avvia {dt['eseguibile']}; "
                       "controllo SUC13 -> file controllato (.dcm) -> Autentica (.ccf) -> Invia. Se il controllo del Desktop Telematico "
