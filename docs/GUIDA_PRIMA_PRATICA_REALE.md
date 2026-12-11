@@ -33,7 +33,7 @@ dichiarazione resta del professionista, e il programma e' un assistente di compi
 1. Avvia il programma con `Avvia-pratica-reale.cmd`. Si apre l'interfaccia locale.
 2. Crea la pratica con la **procedura guidata**, poi compila i quadri. In alternativa detta i dati a Claude, che li inserisce con gli strumenti MCP:
    **leggi sempre tu il risultato**, campo per campo, contro le visure e i documenti.
-3. Allega i PDF nella scheda **File** (conversione e verifica PDF/A: l'esito «conforme» appare solo se veraPDF l'ha verificato).
+3. Allega i PDF nel quadro **EG**, riquadro «Aggiungi un documento» (conversione e verifica PDF/A: l'esito «conforme» appare solo se veraPDF l'ha verificato).
 4. Apri **Controlli**: devono essere **0 rilievi**. Ogni rilievo indica il campo e la fonte.
 5. Nella scheda **File**: compila il profilo del fornitore e premi **Genera file** (scopo «completo»: se manca qualcosa non produce nulla).
 6. **Esegui controllo ufficiale**: deve dare *positivo (passato)*. Se non hai chiesto l'attestazione, un solo avviso e' normale: «non e' stata richiesta l'attestazione di avvenuta presentazione». Per chiederla (serve per sbloccare i conti): Dati generali, sezione 5, «Richiesta attestazione di avvenuta presentazione» = sì; il programma aggiunge 32 euro di bollo (EF16) e 16 di tributi speciali (EF18).
@@ -45,7 +45,7 @@ dichiarazione resta del professionista, e il programma e' un assistente di compi
    1. **Prepara invio**: congela il file XML aggiornato con il controllo ufficiale positivo. Se compare «Requisiti per la conferma», correggi
       (di solito: controllo non positivo o file rigenerato dopo il controllo) e ripeti.
    2. Spunta «Ho verificato il file…» e premi **Conferma questa copia** (solo dall'interfaccia: Claude non puo' confermare).
-   3. Premi **Istruzioni per l'invio reale**: il programma NON trasmette, ma registra il **tentativo** (stato «attesa invio manuale») e
+   3. Premi **Avvia l'invio reale con Desktop Telematico…** e conferma: il programma NON trasmette, ma registra il **tentativo** (stato «attesa invio manuale») e
       mostra nome e SHA-256 del file da inviare. Senza questo passo protocollo, `.esi` e ricevute non hanno un tentativo a cui
       agganciarsi.
    4. **Scarica la copia congelata** (`copia_congelata.xml`) e usa quel file, **senza rinominarlo**: il nome serve ad abbinare il `.esi`.

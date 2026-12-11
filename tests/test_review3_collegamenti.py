@@ -199,7 +199,7 @@ def test_2_interfaccia_usa_la_copia_attiva():
 def test_3_guida_prima_pratica_con_prepara_conferma_istruzioni():
     radice = Path(__file__).resolve().parents[1]
     guida = (radice / "docs" / "GUIDA_PRIMA_PRATICA_REALE.md").read_text(encoding="utf-8")
-    pos = [guida.index(x) for x in ("Prepara invio", "Conferma questa copia", "Istruzioni per l'invio reale",
+    pos = [guida.index(x) for x in ("Prepara invio", "Conferma questa copia", "Avvia l'invio reale con Desktop Telematico",
                                     "Desktop Telematico/Entratel *controllo SUC13")]
     assert pos == sorted(pos)                                  # il tentativo si crea PRIMA dell'invio con gli strumenti ufficiali
     assert min(guida.index("Registra protocollo"), guida.index("Registra file .esi")) > pos[-1]

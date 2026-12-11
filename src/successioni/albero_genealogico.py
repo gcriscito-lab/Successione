@@ -594,6 +594,9 @@ class AlberoGenealogicoMixin:
                 rap = json.loads(riga_d["rapporto"]) if riga_d["rapporto"] else None
                 if self.derivato_utilizzabile(rap):
                     usare = der["allegato_id"]
+            elif conv.get("esito") == "strumento_mancante":
+                avvisi_conv.append(str(conv.get("dettaglio")) + ". Il rigo EG6 usa intanto il PDF non convertito: "
+                                   "convertilo prima dell'invio")
             elif conv.get("esito") != "conforme":
                 avvisi_conv.append("PDF/A non creato (" + str(conv.get("esito")) + (": " + str(conv.get("dettaglio"))
                                    if conv.get("dettaglio") else "") + "): il rigo EG6 usa il PDF non convertito, da "
@@ -613,6 +616,7 @@ class AlberoGenealogicoMixin:
         val = (self.elenca_allegati_uno(usare) or {}).get("rapporto") or {}
         return {"pratica_id": pratica_id, "esito": "generato", "generato": True, "allegato_id": usare,
                 "pdfa": usare != orig["allegato_id"] or conv.get("esito") == "conforme",
+                "pdfa_motivo": conv.get("dettaglio") if conv.get("esito") == "strumento_mancante" else None,
                 "validazione": (val.get("validazione") or {}).get("esito") if isinstance(val, dict) else None,
                 "pagine": info["pagine"], "revisione": agg["revisione"], "impronta": imp,
                 "mancanti": modello["mancanti"], "avvisi": modello["avvisi"] + avvisi_conv,

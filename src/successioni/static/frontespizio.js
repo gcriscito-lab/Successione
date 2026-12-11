@@ -326,7 +326,7 @@ async function sezioneAlbero(pid) {
       await ricarica(); render();
       const manc = (r.mancanti || []).length;
       msg(r.esito === "gia_aggiornato" ? "L'albero genealogico è già aggiornato ai dati della pratica."
-        : "Albero genealogico generato" + (r.pdfa ? " e convertito in PDF/A" : " (PDF/A non creato: convertilo prima dell'invio)") + (manc ? ". Dati da completare per " + manc + " soggetti." : "."), manc || !r.pdfa ? "e" : "o");
+        : "Albero genealogico generato" + (r.pdfa ? " e convertito in PDF/A" : r.pdfa_motivo ? ", ma non in PDF/A. " + r.pdfa_motivo + ", poi convertilo prima dell'invio" : " (PDF/A non creato: convertilo prima dell'invio)") + (manc ? ". Dati da completare per " + manc + " soggetti." : "."), manc || !r.pdfa ? "e" : "o");
     } catch (e) { msg(e.message, "e"); } finally { ev.target.disabled = false; }
   } }, r6.length && !st.manuale ? "Rigenera albero genealogico dai dati" : "Genera albero genealogico dai dati");
   sez.append(h("div", { class: "barra dentro" }, genera));

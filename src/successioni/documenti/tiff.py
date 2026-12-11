@@ -145,12 +145,12 @@ def converti_in_tiff_g4(src: Path | str, dst: Path | str, *, dpi: int = L.DPI_PR
     """PDF -> TIFF multipagina B/N CCITT G4 con Ghostscript (dispositivo ``tiffg4``). ``dpi`` <= 300.
 
     Il documento diventa un'immagine: testo non piu' selezionabile, firma digitale non conservata."""
-    from ..pdfa import StrumentoMancante, trova_gs
+    from ..pdfa import MANCA_GS, StrumentoMancante, trova_gs
     if not 0 < int(dpi) <= L.TIFF_DPI_MAX:
         raise ValueError(f"dpi ammessi: 1..{L.TIFF_DPI_MAX} (Specifiche p.7)")
     gs = trova_gs()
     if not gs:
-        raise StrumentoMancante("Ghostscript non trovato (SUCCESSIONI_GS)")
+        raise StrumentoMancante(MANCA_GS)
     src, dst = Path(src), Path(dst)
     cmd = [gs, "-dSAFER", "-dBATCH", "-dNOPAUSE", "-sDEVICE=tiffg4", f"-r{int(dpi)}", f"-sOutputFile={dst}", str(src)]
     pr = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)

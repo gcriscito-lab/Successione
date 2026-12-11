@@ -508,7 +508,11 @@ async function renderInvio(ins, ex, ct) {
   if (c.stato === "confermata") {
     ins.append(h("div", { class: "az" },
       h("button", { class: "pil", disabled: OCCUPATI.has("trasmetti"), onclick: chiama("trasmetti", "/api/invio/" + c.job_id + "/trasmetti", { chiave_richiesta: "t-" + crypto.randomUUID(), modalita: "simulata" }, r => (r.avvertenza || "") + " Esito: " + String(r.stato).replaceAll("_", " ")) }, "Invia in PROVA (simulata)"),
-      h("button", { class: "gh", disabled: OCCUPATI.has("trasmetti"), onclick: chiama("trasmetti", "/api/invio/" + c.job_id + "/trasmetti", { chiave_richiesta: "t-" + crypto.randomUUID(), modalita: "manuale" }, r => r.avvertenza) }, "Istruzioni per l'invio reale")));
+      // 11/12/2026: il pulsante non mostra soltanto le istruzioni, registra il tentativo d'invio reale (stato «attesa invio
+      // manuale»): il nome lo dice e si chiede conferma, perche' fino all'esito non si prepara un'altra copia
+      h("button", { class: "gh", id: "avvia_invio_reale", disabled: OCCUPATI.has("trasmetti"), title: "Il programma non trasmette nulla: registra che invii questa copia con Desktop Telematico o Entratel e mostra i passi",
+        onclick: ev => { if (confirm("Il programma non trasmette nulla: registra che stai per inviare questa copia con Desktop Telematico o Entratel e ti mostra i passi da seguire.\n\nFinché non registri l'esito (protocollo, file .esi o invio non avvenuto) non potrai preparare un'altra copia.\n\nContinuare?")) return chiama("trasmetti", "/api/invio/" + c.job_id + "/trasmetti", { chiave_richiesta: "t-" + crypto.randomUUID(), modalita: "manuale" }, r => r.avvertenza)(ev); } },
+        "Avvia l'invio reale con Desktop Telematico…")));
   }
   if (tentativo && ["esito_incerto", "in_trasmissione", "attesa_invio_manuale"].includes(tentativo.dettaglio.stato)) {
     const url = "/api/invio/tentativi/" + d.tentativo_corrente + "/riconcilia";

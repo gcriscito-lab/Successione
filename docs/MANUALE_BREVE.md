@@ -27,7 +27,7 @@ Nella scheda File, sezione «Invio»:
 1. **Prepara invio**: congela il file XML completo con il controllo ufficiale locale positivo (servono entrambi).
 2. Controlla impronta, file e fornitore, spunta la verifica e **Conferma questa copia**. La conferma si dà solo nell'app, mai dall'assistente.
 3. **Invia in PROVA (simulata)**: usa un servizio fittizio locale. Non trasmette nulla all'Agenzia delle Entrate e serve solo a provare il percorso (anche rete interrotta e riconciliazione).
-4. **Istruzioni per l'invio reale**: il programma non trasmette. Invia il file con Desktop Telematico / Entratel (credenziali nello strumento ufficiale) e registra poi l'esito con la riconciliazione.
+4. **Avvia l'invio reale con Desktop Telematico…**: il programma non trasmette, registra il tentativo e mostra i passi. Invia il file con Desktop Telematico / Entratel (credenziali nello strumento ufficiale) e registra poi l'esito con la riconciliazione.
 Un file non si invia due volte: dopo un tentativo, anche incerto, si riconcilia invece di reinviare. Se cambi i dati della pratica, la copia diventa obsoleta.
 
 ## Backup e ripristino
@@ -47,7 +47,7 @@ Un file non si invia due volte: dopo un tentativo, anche incerto, si riconcilia 
   Desktop Telematico, Entratel-Multifile, ultimo backup e collegamento di Claude (anche la coerenza della cartella dati). Ogni voce ha il rimedio. Claude puo' usarla con
   `successioni_diagnosi` (anche in sola lettura).
 - **Desktop Telematico ed Entratel-Multifile (Impostazioni → Strumenti e percorsi):** il programma li cerca nelle posizioni consuete (es. `C:\DesktopTelematico\DesktopTelematico`)
-  o usi il percorso indicato. Con i percorsi, «Istruzioni per l'invio reale» riporta i passi con i percorsi esatti (eseguibile di Desktop Telematico; cartelle e `.bat` di Multifile).
+  o usi il percorso indicato. Con i percorsi, «Avvia l'invio reale con Desktop Telematico…» riporta i passi con i percorsi esatti (eseguibile di Desktop Telematico; cartelle e `.bat` di Multifile).
   Il programma non legge credenziali, certificati ne' i `.cfg` di Multifile.
 - **Barra di stato:** mostra sempre l'archivio in uso; la scheda File mostra le versioni (programma, regole, specifiche, controllo) con cui e' stato generato il file.
 - `successioni backup <cartella>` copia database e allegati.

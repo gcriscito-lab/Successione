@@ -1,5 +1,18 @@
 Novità del programma (le più recenti in alto)
 
+11 dicembre 2026 — correzioni dalla prova d'uso di un nuovo studio
+Imposte e file telematico non cambiano.
+- Senza Ghostscript, «Genera albero genealogico dai dati» non dà più «Internal Server Error»: l'albero si crea e si collega al
+  rigo EG6, e il messaggio dice che manca Ghostscript e dove indicarlo in Impostazioni. Lo stesso messaggio compare quando si
+  converte un documento in PDF/A senza Ghostscript; il file caricato resta nella pratica.
+- La consistenza degli immobili si scrive con la virgola, come gli importi: «5,5» vani diventa 5.5 nella pratica. Prima veniva
+  accettata nel campo e poi rifiutata alla generazione del file. Un valore già salvato con la virgola va riscritto una volta.
+- «Istruzioni per l'invio reale» si chiama ora «Avvia l'invio reale con Desktop Telematico…» e chiede conferma, perché registra
+  il tentativo d'invio (fino all'esito non si prepara un'altra copia). Le istruzioni hanno i passi numerati di seguito e dicono
+  quale file usare in Desktop Telematico: la copia congelata, senza rinominarla.
+- Il messaggio «carica il documento» per gli allegati mancanti rimanda al quadro EG («Aggiungi un documento»), dove gli allegati
+  si caricano davvero, e non più a «File e invio». Corretta anche la pagina iniziale.
+
 15 novembre 2026 — quadri EE ed EH come nel modello
 Imposte e file telematico non cambiano: le pagine leggono il file generato.
 - EE: sempre gli otto righi EE1-EE8 con il numero di rigo e i testi del modello; i righi vuoti con «—», i totali EE6 ed EE8 in

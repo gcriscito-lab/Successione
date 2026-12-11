@@ -153,25 +153,32 @@ def istruzioni_invio(nome_file: str | None = None, impronta: str | None = None, 
     """Passi dell'invio reale con i percorsi degli strumenti dell'utente. Il programma NON trasmette."""
     dt, mf = desktop_telematico(), multifile()
     righe = ["Invio da eseguire con gli strumenti ufficiali (questo programma NON trasmette e non usa le tue credenziali):"]
-    righe.append("1. Esporta il file indicato senza modificarlo" + (f": {nome_file}" if nome_file else "") + (f" (SHA-256 {impronta})" if impronta else "") + ".")
+    passi: list[list[str]] = []   # numerati alla fine: il passo di Multifile c'e' solo se lo strumento e' presente (11/12/2026)
+    passi.append(["Usa la copia congelata" + (f", cioe' il file «{nome_file}»" if nome_file else "") + ", che scarichi con «Scarica la "
+                  "copia congelata»: senza rinominarlo e senza modificarlo. Non usare gli altri file scaricati prima (XML della "
+                  "revisione, file controllato .dcm)." + (f" Impronta di controllo del file: {impronta}." if impronta else "")])
     if percorso_xml:
-        righe.append(f"   XML: {percorso_xml}")
+        passi[-1].append(f"   XML: {percorso_xml}")
     if percorso_dcm:
-        righe.append(f"   File controllato (.dcm): {percorso_dcm}")
+        passi[-1].append(f"   File controllato (.dcm): {percorso_dcm}")
     if dt["cartella"]:
-        righe.append(f"2. Desktop Telematico ({'impostato' if dt['origine'] == 'impostazione' else 'rilevato'}): avvia {dt['eseguibile']}; controllo SUC13 -> "
-                     "file controllato (.dcm) -> Autentica (.ccf) -> Invia. Se il controllo del Desktop Telematico da' errori, fermati.")
+        passi.append([f"Desktop Telematico ({'impostato' if dt['origine'] == 'impostazione' else 'rilevato'}): avvia {dt['eseguibile']}; "
+                      "controllo SUC13 -> file controllato (.dcm) -> Autentica (.ccf) -> Invia. Se il controllo del Desktop Telematico "
+                      "da' errori, fermati."])
     else:
-        righe.append("2. Desktop Telematico non rilevato: indica la cartella in Impostazioni -> Strumenti e percorsi. Procedura: controllo SUC13 -> "
-                     "file controllato (.dcm) -> Autentica (.ccf) -> Invia.")
+        passi.append(["Desktop Telematico non rilevato: indica la cartella in Impostazioni -> Strumenti e percorsi. Procedura: controllo "
+                      "SUC13 -> file controllato (.dcm) -> Autentica (.ccf) -> Invia."])
     if mf["cartella"]:
         base = Path(mf["cartella"])
-        righe.append(f"3. In alternativa Entratel-Multifile ({'impostato' if mf['origine'] == 'impostazione' else 'rilevato'}): copia il .dcm in "
-                     f"{base / 'file_da_autenticare'}; esegui {base / 'prog' / 'runAutentica.bat'}; poi il .ccf va in {base / 'file_da_inviare'} "
-                     f"ed esegui {base / 'prog' / 'runInvio.bat'}. Le credenziali restano nei file di configurazione dello strumento: il programma non li legge. "
-                     "(Procedura dalla ricognizione del manuale v1.1.1: verificala con la versione installata.)")
-    righe.append("4. Registra l'esito nel programma con la riconciliazione: protocollo assegnato, oppure il file .esi di Multifile, oppure la dichiarazione "
-                 "verificata che l'invio non e' avvenuto.")
+        passi.append([f"In alternativa Entratel-Multifile ({'impostato' if mf['origine'] == 'impostazione' else 'rilevato'}): copia il .dcm in "
+                      f"{base / 'file_da_autenticare'}; esegui {base / 'prog' / 'runAutentica.bat'}; poi il .ccf va in {base / 'file_da_inviare'} "
+                      f"ed esegui {base / 'prog' / 'runInvio.bat'}. Le credenziali restano nei file di configurazione dello strumento: il programma non li legge. "
+                      "(Procedura dalla ricognizione del manuale v1.1.1: verificala con la versione installata.)"])
+    passi.append(["Registra l'esito nel programma con la riconciliazione: protocollo assegnato, oppure il file .esi di Multifile, oppure la "
+                  "dichiarazione verificata che l'invio non e' avvenuto."])
+    for n, passo in enumerate(passi, 1):
+        righe.append(f"{n}. {passo[0]}")
+        righe.extend(passo[1:])
     righe.append("Finche' l'esito non e' riconciliato non e' possibile avviare un altro tentativo per questa copia.")
     return "\n".join(righe)
 

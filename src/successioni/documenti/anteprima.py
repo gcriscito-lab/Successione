@@ -15,10 +15,10 @@ SOGLIA_PIXEL = 0.03         # quota di pixel con differenza > 64 oltre la quale 
 
 
 def rendi_pagine(pdf: Path | str, cartella: Path | str, dpi: int = 40, timeout: int = 300) -> list[Path]:
-    from ..pdfa import StrumentoMancante, trova_gs
+    from ..pdfa import MANCA_GS, StrumentoMancante, trova_gs
     gs = trova_gs()
     if not gs:
-        raise StrumentoMancante("Ghostscript non trovato (SUCCESSIONI_GS)")
+        raise StrumentoMancante(MANCA_GS)
     d = Path(cartella)
     d.mkdir(parents=True, exist_ok=True)
     modello = d / (Path(pdf).stem + "_p%05d.png")

@@ -29,9 +29,10 @@ RIMEDI: dict[str, str] = {
                              "va completata con un altro strumento: il programma conserva la bozza.",
     "DATI_IN_QUADRO_NON_ATTIVO": "Seleziona il quadro {quadro} se quei dati vanno dichiarati, altrimenti elimina le righe "
                                  "dal quadro.",
-    "ALLEGATO_OBBLIGATORIO_MANCANTE": "Carica il documento in «File e invio», preparalo in PDF/A e collegalo nel quadro EG "
-                                      "al rigo indicato nel messaggio.",
-    "ALLEGATO_NON_CONFORME": "Riprepara il documento in PDF/A da «File e invio» e ripeti la verifica del file.",
+    "ALLEGATO_OBBLIGATORIO_MANCANTE": "Nel quadro EG, riquadro «Aggiungi un documento», carica il file e scegli il rigo indicato "
+                                      "nel messaggio: viene convertito in PDF/A. Per l'albero genealogico (rigo EG6) puoi "
+                                      "anche usare «Genera albero genealogico dai dati».",
+    "ALLEGATO_NON_CONFORME": "Nel quadro EG premi «Converti in PDF/A» accanto al documento, poi rigenera il file.",
     "QUADRO_OBBLIGATORIO_NON_SUPPORTATO": "Compila i dati da cui il programma genera il quadro {quadro} (vedi il "
                                           "messaggio); se il caso non e' supportato la dichiarazione va completata con un "
                                           "altro strumento.",

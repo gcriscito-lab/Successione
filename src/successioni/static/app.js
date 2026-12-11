@@ -234,12 +234,17 @@ function importoIt(v, migliaia) {
   if (!m) return String(v);
   return m[1] + (migliaia ? m[2].replace(/\B(?=(\d{3})+(?!\d))/g, ".") : m[2]) + (m[3] !== undefined ? "," + m[3] : "");
 }
+/* Numeri decimali tenuti come testo nella pratica, col punto (consistenza: 5.5 vani), ma scritti e mostrati con la virgola come
+   gli importi (11/12/2026: «5,5» era accettato nel campo e poi rifiutato all'esportazione con «usare il punto»). */
+const DECIMALI_TESTO = new Set(["beni.consistenza"]);
+function tipoCampo(coll, campo, kind) { return kind === "str" && DECIMALI_TESTO.has(coll + "." + campo) ? "decimale" : kind; }
 function mostra(kind, v, inTabella) {
   if (v === undefined || v === null) return "";
   if (typeof v === "object" && v.stato) return STATI_DATO[v.stato] || String(v.stato).replaceAll("_", " ");
   if (kind === "quota" && typeof v === "object") return v.num + "/" + v.den;
   if (kind === "data") return dataIt(String(v));
   if (kind === "importo") return importoIt(v, inTabella);
+  if (kind === "decimale" && /^\d+\.\d+$/.test(String(v))) return String(v).replace(".", ",");
   return String(v);
 }
 function leggi(kind, t) {
@@ -258,6 +263,7 @@ function leggi(kind, t) {
     if (/^-?\d{1,3}(\.\d{3})+$/.test(t)) return t.replaceAll(".", "");
     if (/^-?\d+,\d+$/.test(t)) return t.replace(",", ".");                                    // 12,5 -> 12.5
   }
+  if (kind === "decimale" && /^\d+,\d+$/.test(t)) return t.replace(",", ".");                // 5,5 vani -> 5.5
   return t;
 }
 /* Etichette e ordine dei campi: arrivano da /api/schema (server: etichette.py). Mai il nome interno con i trattini bassi. */

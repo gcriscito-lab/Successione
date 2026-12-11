@@ -59,6 +59,7 @@ const MAX_LUNGHEZZA = { "beni.nazionalita": 20 };   // XSD: Nazionalita, massimo
 function campoInput(coll, id, campo, kind, val, onMod, tipoBene) {
   const sd = kind === "str" || kind === "cf" ? struttDi(coll, campo, tipoBene) : null;
   if (sd && sd.opzioni) return campoStrutturato(sd, val, v => onMod(campo, v), id ? coll + "[" + id + "]." + campo : null);
+  kind = tipoCampo(coll, campo, kind);
   const path = id ? coll + "[" + id + "]." + campo : null;
   const err = path ? rilievi().filter(r => r.percorso === path) : [];
   let el;
@@ -78,7 +79,7 @@ function campoInput(coll, id, campo, kind, val, onMod, tipoBene) {
         oninput: ev => { if (/[\r\n]/.test(ev.target.value)) ev.target.value = ev.target.value.replace(/[\r\n]+/g, " "); } });
       el.value = mostra(kind, val);
     } else {
-    el = h("input", { name: campo, "aria-label": lbl(coll, campo), autocomplete: "off", list: lista, maxlength: MAX_LUNGHEZZA[coll + "." + campo], class: kind === "cf" ? "mono cf" : (kind === "importo" || kind === "quota" ? "num" : ""), placeholder: kind === "quota" ? "1/2" : kind === "data" ? "GG/MM/AAAA" : "" });
+    el = h("input", { name: campo, "aria-label": lbl(coll, campo), autocomplete: "off", list: lista, maxlength: MAX_LUNGHEZZA[coll + "." + campo], class: kind === "cf" ? "mono cf" : (kind === "importo" || kind === "quota" || kind === "decimale" ? "num" : ""), placeholder: kind === "quota" ? "1/2" : kind === "data" ? "GG/MM/AAAA" : "" });
     el.value = mostra(kind, val);
     }
   }
@@ -388,7 +389,7 @@ function rigaTabella(q, r, focalizzabile, indice) {
       const v = valRiga(r, "rendita") ?? valRiga(r, "reddito_dominicale"), txt = mostra("importo", v, true);
       tr.append(h("td", { class: "n", title: txt }, txt)); return;
     }
-    const kind = campi[c]; const v = valRiga(r, c);
+    const kind = tipoCampo(q.coll, c, campi[c]); const v = valRiga(r, c);
     let txt = kind.startsWith("enum:") && typeof v === "string" ? nomeVal(q.coll, c, v) : mostra(kind, v, true);
     if (q.coll === "devoluzioni" && c === "diritto" && typeof v === "string" && v) {   // il diritto per nome («Proprieta'»), non il codice
       const b = (S.P.dati.beni || []).find(x => x.id === valRiga(r, "bene_id")); txt = nomeDiritto(v, b && b.tipo);
@@ -1046,7 +1047,7 @@ function righeDaTesto(testo, q, cols) {
     const celle = l.split(sep);
     if (celle.length > cols.length) return { errore: "Riga " + (i + 1) + ": " + celle.length + " colonne, al massimo " + cols.length + "." };
     const campi = {};
-    celle.forEach((t, j) => { const v = leggi(S.schema.collezioni[q.coll][cols[j]], t); if (v !== null) campi[cols[j]] = v; });
+    celle.forEach((t, j) => { const v = leggi(tipoCampo(q.coll, cols[j], S.schema.collezioni[q.coll][cols[j]]), t); if (v !== null) campi[cols[j]] = v; });
     if (Object.keys(campi).length) out.push(campi);
   }
   return out.length ? { righe: out } : { errore: "Nessuna riga con dati." };

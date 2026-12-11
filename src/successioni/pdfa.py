@@ -23,6 +23,7 @@ from pypdf import PdfReader
 from pypdf.errors import PyPdfError
 
 from .documenti.limiti import LIMITE_ALLEGATO_DECIMALE, LIMITE_FORNITURA_DECIMALE
+from .errori import ErroreServizio
 
 # Specifiche_SUC13_20250702.pdf p.7 par. 2.3 (5 MB per allegato) e p.3 par. 1 (40 MB compressi).
 # Unita' effettiva non accertata: valore DECIMALE (piu' severo) finche' non si prova con CIVIS.
@@ -33,8 +34,16 @@ PROFILI_AMMESSI = ("1a", "1b")
 _FINESTRA_CODA = 4096
 
 
-class StrumentoMancante(RuntimeError):
-    pass
+class StrumentoMancante(ErroreServizio, RuntimeError):
+    """Programma esterno non installato o non trovato (Ghostscript, profilo ICC). E' un errore di servizio con messaggio per
+    l'utente: interfaccia e MCP lo mostrano come tale invece di un errore interno (10/12/2026)."""
+    codice = "STRUMENTO_MANCANTE"
+
+
+MANCA_GS = ("Manca Ghostscript, che serve per i PDF/A e le anteprime dei documenti: installalo e indicane il percorso "
+            "in Impostazioni, voce «Ghostscript»")
+MANCA_ICC = ("Manca il profilo colore sRGB, che serve per convertire i documenti in PDF/A: indicalo in Impostazioni, voce "
+             "«Profilo colore sRGB» (di solito si trova nella cartella di Ghostscript)")
 
 
 # ---------------------------------------------------------------------------------------------- analisi
@@ -189,7 +198,7 @@ def converti_in_pdfa(src: Path | str, dst: Path | str, livello: str = "1b", *,
         raise NotImplementedError("PDF/A-1a richiede struttura taggata: non producibile da Ghostscript; usare 1b")
     gs, icc = trova_gs(), _icc()
     if not gs or not icc:
-        raise StrumentoMancante("Ghostscript o profilo ICC sRGB non trovati (SUCCESSIONI_GS / SUCCESSIONI_ICC)")
+        raise StrumentoMancante(MANCA_GS if not gs else MANCA_ICC)
     src, dst = Path(src), Path(dst)
     if src.resolve() == dst.resolve():
         raise ValueError("il derivato deve avere un percorso diverso dall'originale")

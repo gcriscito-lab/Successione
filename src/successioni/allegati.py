@@ -324,7 +324,10 @@ class AllegatiMixin:
                           f"({val0['esito']}): creato il derivato")
         with tempfile.TemporaryDirectory() as t:
             out = Path(t) / "derivato.pdf"
-            conv = pdfa.converti_in_pdfa(src, out, livello)
+            try:
+                conv = pdfa.converti_in_pdfa(src, out, livello)
+            except pdfa.StrumentoMancante as e:   # l'originale resta caricato e collegato: si converte dopo l'installazione
+                return {"allegato_id": allegato_id, "esito": "strumento_mancante", "derivato": None, "dettaglio": e.messaggio}
             if not conv["comando_ok"]:
                 return {"allegato_id": allegato_id, "esito": "conversione_fallita", "derivato": None,
                         "dettaglio": conv.get("errore") or conv["stderr"]}
