@@ -748,6 +748,18 @@ def crea_app(servizio: Servizio | None = None, token: str | None = None, porta: 
         return sv.duplica_pratica(request.path_params["pid"], b.get("titolo"), chiave=b.get("chiave"))
 
     @api
+    async def archivia_api(request):
+        # 0.6: {"archiviata": true|false}; non cambia i dati ne' la revisione (Servizio.archivia_pratica)
+        b = await request.json() if (await request.body()) else {}
+        return sv.archivia_pratica(request.path_params["pid"], b.get("archiviata", True))
+
+    @api
+    async def sostitutiva_api(request):
+        # 0.6: {"codice"?: "1"|"2"|"3", "titolo"?, "chiave"?}; nuova pratica (Servizio.prepara_sostitutiva)
+        b = await request.json() if (await request.body()) else {}
+        return sv.prepara_sostitutiva(request.path_params["pid"], b.get("codice"), b.get("titolo"), chiave=b.get("chiave"))
+
+    @api
     async def ordina_beni_api(request):
         b = await request.json() if (await request.body()) else {}
         return sv.ordina_beni(request.path_params["pid"], int(b.get("revisione_attesa", -1)), str(b.get("quadro") or ""),
@@ -828,6 +840,7 @@ def crea_app(servizio: Servizio | None = None, token: str | None = None, porta: 
         Route(P + "/controllo-ufficiale/diagnostico", diagnostico_controllo, methods=["POST"]), Route(P + "/verifica", verifica),
         Route(P + "/allegati", allegati), Route(P + "/allegati", carica, methods=["POST"]),
         Route(P + "/duplica", duplica_api, methods=["POST"]), Route(P + "/elimina", elimina_pratica_api, methods=["POST"]),
+        Route(P + "/archivia", archivia_api, methods=["POST"]), Route(P + "/sostitutiva", sostitutiva_api, methods=["POST"]),
         Route(P + "/elimina", elimina_anteprima_api, methods=["GET"]),
         Route(P + "/ricevute/da-cartella", ricevuta_da_cartella_api, methods=["POST"]), Route(P + "/ordina-beni", ordina_beni_api, methods=["POST"]),
         Route(P + "/quote-griglia", quote_griglia_api, methods=["GET", "POST"]), Route(P + "/termine", termine_api),

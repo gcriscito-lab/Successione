@@ -5,6 +5,7 @@ import copy
 import hashlib
 import json
 import re
+import sqlite3
 import uuid
 
 from . import quadri as Q
@@ -138,9 +139,39 @@ class Servizio(AllegatiMixin, AlberoGenealogicoMixin, ElaboratiMixin, InvioMixin
                 return None
             v = p.get("data_decesso")
             return v if isinstance(v, str) else None
-        with self.arch.lettura() as c:
-            return [{**{k: r[k] for k in ("id", "titolo", "creata", "aggiornata", "revisione")}, "data_decesso": decesso(r["dati"])}
-                    for r in c.execute("SELECT id, titolo, creata, aggiornata, revisione, dati FROM pratiche ORDER BY aggiornata DESC")]
+        # «archiviata» (0.6): data in cui il professionista l'ha messa da parte, altrimenti None (tabella pratiche_archiviate)
+        def leggi():
+            with self.arch.lettura() as c:
+                return [{**{k: r[k] for k in ("id", "titolo", "creata", "aggiornata", "revisione")},
+                         "data_decesso": decesso(r["dati"]), "archiviata": r["archiviata"]}
+                        for r in c.execute("SELECT p.id, p.titolo, p.creata, p.aggiornata, p.revisione, p.dati, "
+                                           "a.ts AS archiviata FROM pratiche p LEFT JOIN pratiche_archiviate a "
+                                           "ON a.pratica_id = p.id ORDER BY p.aggiornata DESC")]
+        try:
+            return leggi()
+        except sqlite3.OperationalError as e:      # archivio ripristinato da un altro processo: tabelle 0.6 mancanti
+            if not self.arch.manca_tabella(e):
+                raise
+            self.arch.assicura_aggiuntive()
+            return leggi()
+
+    def archivia_pratica(self, pratica_id: str, archiviata: bool = True, *, autore="utente", canale="gui") -> dict:
+        """Mette da parte una pratica (pagina iniziale, filtro «Archiviate») o la riporta fra le altre (``archiviata=False``).
+
+        Non e' un dato della dichiarazione: nessuna revisione nuova, file, controlli e invii restano validi, la pratica resta
+        modificabile. Ripetere la stessa richiesta non cambia nulla (la data resta quella della prima archiviazione)."""
+        self._canale(canale)
+        if not isinstance(archiviata, bool):
+            raise DatiNonValidi("«archiviata» deve essere vero o falso")
+        with self.arch.transazione() as c:
+            if not c.execute("SELECT 1 FROM pratiche WHERE id=?", (pratica_id,)).fetchone():
+                raise NonTrovato("pratica inesistente", pratica_id=pratica_id)
+            if archiviata:
+                c.execute("INSERT OR IGNORE INTO pratiche_archiviate VALUES(?,?,?,?)", (pratica_id, ora(), autore, canale))
+            else:
+                c.execute("DELETE FROM pratiche_archiviate WHERE pratica_id=?", (pratica_id,))
+            r = c.execute("SELECT ts FROM pratiche_archiviate WHERE pratica_id=?", (pratica_id,)).fetchone()
+        return {"pratica_id": pratica_id, "archiviata": r["ts"] if r else None}
 
     def leggi(self, pratica_id: str, revisione: int | None = None) -> dict:
         with self.arch.lettura() as c:
@@ -191,6 +222,176 @@ class Servizio(AllegatiMixin, AlberoGenealogicoMixin, ElaboratiMixin, InvioMixin
                                     "file generati, controlli e invii"]}
             if chiave:
                 c.execute("INSERT INTO richieste VALUES(?,?,?,?,?,?)", (chiave, pid, "duplica_pratica", impr, json.dumps(risp), t))
+            return risp
+
+    def _invio_trasmesso(self, pratica_id: str) -> dict | None:
+        """Ultimo invio VERO della pratica (tentativo «trasmesso» con protocollo, modalita' diversa da «simulata») e il file
+        telematico congelato che e' partito. Solo lettura."""
+        from .collegamenti.invio import TIPO_COPIA, TIPO_TENTATIVO, InvioAdattatore
+        ad = InvioAdattatore(self.arch)
+        for copia in reversed(ad.job.elenca(TIPO_COPIA, pratica_id)):
+            for tid in reversed(copia["risultato"].get("tentativi", [])):
+                t = ad.job.leggi(tid, TIPO_TENTATIVO)
+                if t["stato"] != "trasmesso" or not t["risultato"].get("protocollo") or ad._modalita_tentativo(t) == "simulata":
+                    continue
+                tel = next((a for a, m in zip(copia["risultato"].get("artefatti", []), copia["input"].get("manifest", []))
+                            if m.get("ruolo") == "telematico"), None)
+                try:
+                    xml = ad.deposito.leggi(tel) if tel else None
+                except Exception:                    # file mancante o alterato: si dice, non si indovina
+                    xml = None
+                return {"copia_id": copia["job_id"], "tentativo_id": tid,
+                        "protocollo": t["risultato"]["protocollo"], "revisione": copia["input"].get("revisione"),
+                        "impronta_dichiarativa": copia["input"].get("impronta_dichiarativa"),
+                        "modalita": ad._modalita_tentativo(t), "xml": xml}
+        return None
+
+    def prepara_sostitutiva(self, pratica_id: str, codice: str | None = None, titolo: str | None = None, *,
+                            chiave: str | None = None, autore="utente", canale="gui") -> dict:
+        """Nuova pratica per la dichiarazione sostitutiva di una gia' presentata (0.6, 11/12/2026).
+
+        Come ``duplica_pratica``, ma: tipo di dichiarazione «sostitutiva»; codice (1, 2 o 3) se indicato; estremi della
+        dichiarazione sostituita dalle note di registrazione della pratica di partenza; righi EF6 ed EF12 dai righi EF8 ed EF14
+        del file telematico realmente trasmesso (Fascicolo I pp. PDF 41 e 44), non da invii simulati; allegati copiati (stessi
+        file, nuove righe) con i documenti del quadro EG. L'imposta di successione gia' versata (EF18bis col. 3: «effettivamente
+        gia' pagata») NON si compila: e' un pagamento, non un dato della dichiarazione. Ogni valore riporta la sua fonte; cio' che
+        manca o e' incerto va in «da_compilare»."""
+        from .telematico import sostitutiva as SO
+        self._canale(canale)
+        if codice is not None:
+            codice = str(codice).strip()
+            if codice not in ("1", "2", "3"):
+                raise DatiNonValidi("codice della dichiarazione sostitutiva: 1, 2 o 3", codice=codice)
+        p = self.leggi(pratica_id)
+        dati = copy.deepcopy(p["dati"])
+        note = dati.get("note") if isinstance(dati.get("note"), dict) else {}
+        reg = note.get("registrazione") if isinstance(note.get("registrazione"), dict) else {}
+        note.pop("preventivo", None)
+        note.pop("registrazione", None)          # gli estremi della vecchia diventano quelli della dichiarazione sostituita
+        opz = dati.setdefault("opzioni", {})
+        tel = opz.setdefault("telematico", {})
+        dich = tel.setdefault("dichiarazione", {})
+        P = "opzioni.telematico.dichiarazione."
+        compilati, da_compilare, riferimenti = [], [], {}
+        era_sostitutiva = SO.e_sostitutiva(p["dati"])
+        for k in SO.CHIAVI_SOSTITUTIVA:          # valori riferiti alla dichiarazione precedente: non si trascinano
+            vecchio = dich.pop(k, None)
+            if vecchio not in (None, "") and k in ("circoscrizioni_nuove", "successione_versata"):
+                da_compilare.append({"campo": P + k, "motivo": f"nella pratica di partenza era {vecchio}: valore della "
+                                     "dichiarazione precedente, non copiato; indicalo di nuovo se vale anche per questa"})
+        opz["tipo_dichiarazione"] = "sostitutiva"
+        compilati.append({"campo": "opzioni.tipo_dichiarazione", "valore": "sostitutiva", "fonte": "richiesta"})
+        if codice:
+            dich["codice_sostitutiva"] = codice
+            compilati.append({"campo": P + "codice_sostitutiva", "valore": codice, "fonte": "scelta nella richiesta"})
+        else:
+            da_compilare.append({"campo": P + "codice_sostitutiva", "motivo": "scegli il codice: 1 (nuova trascrizione e "
+                                 "voltura), 2 (senza nuova trascrizione) o 3 (integrativa con sola documentazione)"})
+        fonte_reg = "note di registrazione della pratica di partenza" + (f" ({reg['fonte']})" if reg.get("fonte") else "")
+        for k, kr in (("prima_anno", "anno"), ("prima_volume", "volume"), ("prima_numero", "numero")):
+            v = str(reg.get(kr) or "").strip()
+            if v:
+                dich[k] = v
+                compilati.append({"campo": P + k, "valore": v, "fonte": fonte_reg})
+            else:
+                da_compilare.append({"campo": P + k, "motivo": f"{kr} di registrazione della dichiarazione sostituita non "
+                                     "presente nella pratica di partenza (si ricava dall'attestazione di avvenuta presentazione)"})
+        if str(reg.get("volume") or "").strip() and str(reg["volume"]).strip() not in SO.VOLUMI_TELEMATICI:
+            da_compilare.append({"campo": P + "prima_volume", "motivo": f"volume {reg['volume']}: per una dichiarazione inviata "
+                                 "con il modello telematico il volume e' 88888 o 88889 (verificare l'attestazione)"})
+        invio = self._invio_trasmesso(pratica_id)
+        letti = None
+        if invio is None:
+            motivo_ef = ("nessun invio registrato nel programma per la pratica di partenza: riporta il rigo {r} della "
+                         "dichiarazione sostituita")
+        elif invio["xml"] is None:
+            motivo_ef = "il file trasmesso non e' leggibile nell'archivio: riporta il rigo {r} della dichiarazione sostituita"
+        else:
+            riferimenti["invio"] = {k: invio[k] for k in ("protocollo", "copia_id", "revisione", "modalita")}
+            # solo i dati dichiarati contano: le note (es. gli estremi di registrazione acquisiti dopo l'invio) no
+            if invio.get("impronta_dichiarativa") and invio["impronta_dichiarativa"] != impronta_dichiarativa(p["dati"]):
+                riferimenti["invio"]["avviso"] = (f"i dati dichiarati della pratica di partenza sono cambiati dopo l'invio "
+                                                  f"(inviata la revisione {invio['revisione']}, copiata la {p['revisione']})")
+            try:
+                ric = self.ricevute_stato(pratica_id, invio["tentativo_id"])
+            except Exception as e:
+                ric = {"errore": str(e)}
+            riferimenti["ricevute"] = {k: ric.get(k) for k in ("registrazione", "pagamento", "errore") if ric.get(k)}
+            esito_ko = next((f"{k} {ric[k]}" for k in ("registrazione", "pagamento")
+                             if str(ric.get(k) or "").startswith(("scartat", "negativ", "contraddittorio"))), None)
+            try:
+                letti = SO.dati_dichiarazione_trasmessa(invio["xml"])
+            except Exception as e:
+                letti = None
+                motivo_ef = f"file trasmesso non leggibile ({type(e).__name__}): riporta il rigo {{r}} della dichiarazione sostituita"
+            if letti is not None and esito_ko:
+                motivo_ef = (f"le ricevute dell'invio indicano {esito_ko}: l'imposta del rigo {{r}} potrebbe non essere stata "
+                             "versata, da verificare a mano")
+                letti = None
+            elif letti is not None and str(ric.get("pagamento") or "") != "positivo":
+                riferimenti["ricevute"]["avviso"] = ("pagamento non confermato da una ricevuta positiva: verifica che le imposte "
+                                                     "dei righi EF8 ed EF14 siano state davvero versate")
+            if letti is not None:
+                if letti["ef18bis"]:
+                    riferimenti["imposta_successione_dichiarata"] = letti["ef18bis"]
+                if letti["sostitutiva"] or era_sostitutiva:
+                    motivo_ef = ("la dichiarazione trasmessa era gia' una sostitutiva: il rigo {r} somma le imposte versate con "
+                                 "TUTTE le dichiarazioni precedenti (Fascicolo I pp. PDF 41 e 44), da verificare a mano")
+                    letti = None
+                elif letti["dichiarazioni"] != 1 or letti["quadri_ef"] > 1:
+                    motivo_ef = "il file trasmesso non contiene una sola dichiarazione: riporta il rigo {r} a mano"
+                    letti = None
+        if codice != "3":            # codice 3: integrativa con sola documentazione, imposte gia' versate non indicate
+            for k, rigo_nuovo, rigo_vecchio, chiave_xml, fonte in (
+                    ("ipotecaria_versata", "EF6", "EF8", "ef8", SO.FONTE_EF6),
+                    ("catastale_versata", "EF12", "EF14", "ef14", SO.FONTE_EF12)):
+                if letti is None:
+                    da_compilare.append({"campo": P + k, "motivo": f"rigo {rigo_nuovo}: " + motivo_ef.format(r=rigo_vecchio)})
+                elif letti[chiave_xml] is None:
+                    da_compilare.append({"campo": P + k, "motivo": f"rigo {rigo_nuovo}: nel file trasmesso il rigo {rigo_vecchio} "
+                                         "non c'e' (nessuna imposta da versare): se e' cosi' lascia il campo vuoto"})
+                else:
+                    dich[k] = letti[chiave_xml]
+                    compilati.append({"campo": P + k, "valore": letti[chiave_xml],
+                                      "fonte": f"rigo {rigo_vecchio} del file trasmesso (protocollo {invio['protocollo']}); "
+                                               + fonte})
+        if codice != "3":
+            da_compilare.append({"campo": P + "successione_versata", "motivo": "rigo EF18bis col. 3: imposta di successione "
+                                 "effettivamente gia' pagata (Fascicolo I p. PDF 47); il programma non la ricava dalla "
+                                 "dichiarazione"})
+        titolo = (titolo or "").strip() or f"Sostitutiva di {p['titolo']}"
+        impr = _impronta({"sostitutiva": pratica_id, "revisione": p["revisione"], "titolo": titolo, "codice": codice})
+        with self.arch.transazione() as c:
+            if chiave:
+                prec = self._richiesta(c, chiave, "prepara_sostitutiva", impr)
+                if prec is not None:
+                    return {**prec, "ripetuta": True}
+            errori = S.valida_forma(dati)
+            if errori:
+                raise DatiNonValidi("dati della pratica di partenza non validi: sostitutiva non creata",
+                                    errori=[e.asdict() for e in errori])
+            pid = "pr_" + uuid.uuid4().hex[:12]
+            t = ora()
+            # allegati: stesse impronte e stessi file del deposito (nessuna copia su disco), righe nuove per la nuova pratica;
+            # l'eliminazione di una delle due pratiche non tocca i file ancora usati dall'altra
+            righe = c.execute("SELECT * FROM allegati WHERE pratica_id=? ORDER BY ts, id", (pratica_id,)).fetchall()
+            nuovi = {r["id"]: "al_" + uuid.uuid4().hex[:12] for r in righe}
+            for d in dati.get("documenti_ref") or []:
+                if d.get("allegato_id") in nuovi:
+                    d["allegato_id"] = nuovi[d["allegato_id"]]
+            c.execute("INSERT INTO pratiche VALUES(?,?,?,?,?,?)", (pid, titolo, t, t, 1, json.dumps(dati)))
+            for r in sorted(righe, key=lambda r: r["ruolo"] != "originale"):
+                v = dict(r)
+                v.update(id=nuovi[r["id"]], pratica_id=pid, origine_id=nuovi.get(r["origine_id"], r["origine_id"]))
+                c.execute(f"INSERT INTO allegati({','.join(v)}) VALUES({','.join('?' * len(v))})", list(v.values()))
+            c.execute("INSERT INTO revisioni VALUES(?,?,?,?,?,?,?,?)",
+                      (pid, 1, t, autore, canale, chiave, f"dichiarazione sostitutiva della pratica {pratica_id} (revisione "
+                       f"{p['revisione']})", json.dumps(dati)))
+            risp = {"pratica_id": pid, "revisione": 1, "titolo": titolo, "da": pratica_id, "compilati": compilati,
+                    "da_compilare": da_compilare, "riferimenti": riferimenti, "allegati_copiati": len(righe)}
+            if chiave:
+                c.execute("INSERT INTO richieste VALUES(?,?,?,?,?,?)", (chiave, pid, "prepara_sostitutiva", impr,
+                                                                        json.dumps(risp), t))
             return risp
 
     def ordina_beni(self, pratica_id: str, revisione_attesa: int, quadro: str, *, chiave: str | None = None,

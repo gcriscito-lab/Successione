@@ -36,6 +36,9 @@ CHIAVE_WEBVIEW2 = r"Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9
 #: funzione esposta da static/ (aggancio per la chiusura): {modifiche: n, salvataggio: bool} oppure assente
 JS_STATO_CHIUSURA = "window.successioniStatoChiusura ? window.successioniStatoChiusura() : null"
 ATTESA_STATO_S = 3.0
+#: misura minima della finestra in pixel logici (0.6, revisione grafica R3 dell'11/12/2026): sotto 1280 di larghezza la barra
+#: del quadro va su due righe e le colonne si sovrappongono. Ridotta all'area di lavoro dello schermo (``misura_minima``).
+MISURA_MINIMA = (1280, 680)
 
 log = logging.getLogger("successioni.finestra")
 
@@ -112,6 +115,33 @@ def porta_in_primo_piano(hwnd: int, pid: int) -> bool:
     return True
 
 
+def misura_minima(area: tuple[int, int] | None = None) -> tuple[int, int]:
+    """``MISURA_MINIMA`` ridotta all'area di lavoro dello schermo principale (pixel logici, senza barra delle applicazioni):
+    pywebview moltiplica la misura minima per il fattore di scala, e con uno zoom alto (es. 1920x1080 al 175% = 1097x617
+    logici) una misura fissa farebbe una finestra piu' grande dello schermo. ``area`` serve alle prove."""
+    if area is None:
+        area = _area_di_lavoro()
+    if not area:
+        return MISURA_MINIMA
+    return min(MISURA_MINIMA[0], area[0]), min(MISURA_MINIMA[1], area[1])
+
+
+def _area_di_lavoro() -> tuple[int, int] | None:
+    """Area di lavoro dello schermo principale in pixel logici, oppure None. SPI_GETWORKAREA e GetDpiForSystem sono coerenti
+    fra loro: un processo che non gestisce i DPI riceve area virtualizzata e 96, uno che li gestisce area fisica e DPI reali."""
+    try:
+        class Rett(ctypes.Structure):
+            _fields_ = [("l", ctypes.c_long), ("t", ctypes.c_long), ("r", ctypes.c_long), ("b", ctypes.c_long)]
+        r = Rett()
+        u = ctypes.windll.user32
+        if not u.SystemParametersInfoW(0x0030, 0, ctypes.byref(r), 0):     # SPI_GETWORKAREA
+            return None
+        dpi = u.GetDpiForSystem() or 96
+        return (r.r - r.l) * 96 // dpi, (r.b - r.t) * 96 // dpi
+    except Exception:                          # Windows senza GetDpiForSystem (prima di 10 1607) o fuori da Windows
+        return None
+
+
 def messaggio(testo: str, *, errore: bool = False, conferma: bool = False) -> bool:
     """Messaggio nativo di Windows senza dipendenze (anche quando la finestra non si puo' aprire). Con ``conferma``
     restituisce True se l'utente sceglie OK."""
@@ -185,7 +215,7 @@ def apri(url: str, *, cartella_profilo: Path, icona: Path | None = None,
     webview.settings["OPEN_EXTERNAL_LINKS_IN_BROWSER"] = True  # siti esterni nel browser di sistema
     cartella_profilo = Path(cartella_profilo)
     cartella_profilo.mkdir(parents=True, exist_ok=True)
-    window = webview.create_window(TITOLO, url, width=1280, height=860, min_size=(960, 640), maximized=True,
+    window = webview.create_window(TITOLO, url, width=1280, height=860, min_size=misura_minima(), maximized=True,
                                    text_select=True, zoomable=True, background_color="#FFFFFF")
     stato = {"consenti": False, "in_verifica": False, "ritoccata": False}
 

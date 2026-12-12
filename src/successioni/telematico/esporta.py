@@ -6,7 +6,7 @@ Contratto (docs/CONTRATTI_MODULI.md, area 1)::
 
 PERIMETRO di questa versione (vedi ``PERIMETRO`` e docs/MATRICE_COPERTURA.md):
 - busta tm:Messaggio / tm:Contenuto[@CodiceFornitura='SUC13'] / suc:Fornitura (Specifiche p. 4, 13-15);
-- frontespizio: prima dichiarazione, devoluzione per legge, defunto residente in Italia, dichiarante erede/chiamato
+- frontespizio: prima dichiarazione o sostitutiva (codici 1, 2 e 3; vedi docs/MATRICE_COPERTURA.md per il resto), devoluzione per legge, defunto residente in Italia, dichiarante erede/chiamato
   (codice carica 1) presente nel quadro EA, firma del dichiarante, impegno alla trasmissione dell'intermediario;
 - EA: eredi (tipo 1) e chiamati (tipo 3) persone fisiche, senza rinuncia, rappresentazione o trust;
 - EB: terreni in Italia non tavolari, tutte le nature (R senza valore proprio esclusa);  EC: fabbricati in Italia non tavolari con rendita;
@@ -55,7 +55,8 @@ from . import usufrutto as USU
 from . import xsd as X
 
 PERIMETRO = {
-    "Frontespizio": "prima dichiarazione; devoluzione per legge; defunto residente in Italia; dichiarante con codice "
+    "Frontespizio": "prima dichiarazione o sostitutiva (codici 1 e 2; 3 = integrativa con solo frontespizio ed EG); "
+                    "devoluzione per legge; defunto residente in Italia; dichiarante con codice "
                     "carica 1 presente in EA; firma; impegno alla trasmissione se TipoFornitore=10",
     "EA": "eredi (1) e chiamati (3), persone fisiche; niente rinuncia, rappresentazione, trust, portatore handicap si",
     "EB": "terreni in Italia (provincia non tavolare), tutte le nature dell'Allegato 3, con valore",
