@@ -1187,14 +1187,10 @@ textarea.descr-lunga { width:100%; resize:vertical; min-height:4.2em; line-heigh
 .tab-griglia tr.evidenziata td { background:var(--blu-t); }
 
 /* ---------- Fonte del dato: segno accanto al campo, finestra della fonte, voci nei Controlli ---------- */
-.con-fonte { display:flex; flex-wrap:wrap; align-items:center; gap:var(--s-1); min-width:0; }
-.con-fonte > input, .con-fonte > select, .con-fonte > textarea { flex:1 1 0; min-width:0; width:auto; }
-.con-fonte > .e, .con-fonte > .aiuto-voce { flex-basis:100%; }
-.segno-fonte { flex:none; width:22px; height:22px; min-width:22px; padding:0; border-radius:var(--r-tondo); border:1.5px solid var(--sep-f);
-  background:transparent; color:var(--t2, var(--t)); font-size:12px; font-weight:700; line-height:1; cursor:pointer; }
-.segno-fonte[data-stato=confermata] { border-color:var(--ok-b); background:var(--ok-t); color:var(--ok); }
-.segno-fonte[data-stato=proposta], .segno-fonte[data-stato=da_riconfermare] { border-color:var(--am-b); background:var(--am-t); color:var(--am); }
-.segno-fonte:focus-visible { outline:2px solid var(--am-b); outline-offset:2px; }
+.fonti-riga-elenco { list-style:none; margin:0 0 var(--s-2); padding:0; }
+.fonti-riga-elenco li { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr) auto; gap:var(--s-2); align-items:baseline;
+  padding:var(--s-05) 0; border-bottom:1px solid var(--sep); font-size:var(--fs-s); }
+.fonti-riga-elenco .stato.ok { color:var(--ok); } .fonti-riga-elenco .stato.am { color:var(--am); }
 .fonte-corpo { flex:1; display:flex; min-height:0; }
 .fonte-doc { flex:3; display:flex; flex-direction:column; min-width:0; border-right:1px solid var(--sep); }
 .fonte-visore { flex:3; min-height:0; display:flex; background:var(--campo); overflow:auto; }

@@ -134,6 +134,8 @@ function insDati(ins) {
   // voce 33 tolta il 14/11/2026 («che senso ha mettere sotto i dati dell'erede tutti i dati della successione?»): i beni per
   // erede si vedono nel quadro DV e nel brogliaccio; il ruolo e la parentela sono gia' nei campi della scheda
   if (r.e) extra.append(boxAppunti(q, r));                                        // voce 10: nota interna della riga
+  const fontiRiga = r.e ? boxFontiRiga(q, r) : null;                              // 12/12/2026: una sola riga «Fonti», niente segni sui campi
+  if (fontiRiga) extra.append(fontiRiga);
   if (extra.childElementCount) ins.append(extra);
   const az = h("div", { class: "az" }, h("button", { class: "pil", onclick: salvaTutto }, "Salva"));
   const supKey = q.coll + ':' + (r.e ? r.e.id : r.nuova.id);
