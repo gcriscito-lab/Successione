@@ -1,7 +1,9 @@
 """Aggiornamento dell'archivio fra versioni del programma e copie di sicurezza (11/12/2026). Dati sintetici.
 
-Si simula una versione 2 dello schema con un passo che aggiunge una chiave al JSON di ogni pratica: e' il caso tipico di un
-cambiamento del formato dei dati."""
+Si simula la versione SUCCESSIVA a quella corrente dello schema (V -> V+1) con un passo che aggiunge una chiave al JSON di ogni
+pratica: e' il caso tipico di un cambiamento del formato dei dati. Fino alla 0.5.0 lo schema corrente era 1 e qui si simulava il
+passo 1 -> 2; dal 12/12/2026 quel passo esiste davvero (fonte del dato, tests/test_migrazioni_schema2.py) e la simulazione parte
+dalla versione corrente, qualunque sia."""
 import json
 import sqlite3
 
@@ -17,6 +19,10 @@ def _isola(monkeypatch, tmp_path):
     monkeypatch.setenv("SUCCESSIONI_BACKUP", str(tmp_path / "backup"))
 
 
+V = AR.SCHEMA_VERSIONE                 # versione corrente (vera) dello schema
+PASSI_VERI = dict(AR.MIGRAZIONI)
+
+
 def _passo_1_2(c):
     for pid, dati in c.execute("SELECT id, dati FROM pratiche").fetchall():
         d = json.loads(dati)
@@ -25,9 +31,9 @@ def _passo_1_2(c):
 
 
 def _versione_2(monkeypatch, passo=_passo_1_2):
-    monkeypatch.setattr(AR, "SCHEMA_VERSIONE", 2)
-    monkeypatch.setattr(BK, "SCHEMA_VERSIONE", 2)
-    monkeypatch.setattr(AR, "MIGRAZIONI", {1: passo})
+    monkeypatch.setattr(AR, "SCHEMA_VERSIONE", V + 1)
+    monkeypatch.setattr(BK, "SCHEMA_VERSIONE", V + 1)
+    monkeypatch.setattr(AR, "MIGRAZIONI", {**PASSI_VERI, V: passo})
 
 
 def _user_version(base):
@@ -41,11 +47,11 @@ def test_apertura_di_un_archivio_vecchio_lo_aggiorna_dopo_una_copia(tmp_path, mo
     AR.chiudi_connessioni(base)
     _versione_2(monkeypatch)
     sv2 = Servizio(AR.Archivio(base))
-    assert _user_version(base) == 2
+    assert _user_version(base) == V + 1
     assert sv2.leggi(pid)["dati"]["opzioni"]["formato_prova"] == 2
-    copie = [b for b in BK.elenco(sv2.arch) if "prima-migrazione-1-2" in b["nome"]]
+    copie = [b for b in BK.elenco(sv2.arch) if f"prima-migrazione-{V}-{V + 1}" in b["nome"]]
     assert len(copie) == 1
-    assert AR.versione_db(BK.cartella_backup(sv2.arch) / copie[0]["nome"] / "archivio.sqlite3") == 1
+    assert AR.versione_db(BK.cartella_backup(sv2.arch) / copie[0]["nome"] / "archivio.sqlite3") == V
     AR.chiudi_connessioni(base)
     Servizio(AR.Archivio(base))             # riapertura: nessun altro aggiornamento ne' copia
     assert len([b for b in BK.elenco(sv2.arch) if "prima-migrazione" in b["nome"]]) == 1
@@ -63,7 +69,7 @@ def test_un_passo_che_fallisce_lascia_l_archivio_com_era(tmp_path, monkeypatch):
     _versione_2(monkeypatch, rotto)
     with pytest.raises(RuntimeError, match="archivio non modificato"):
         AR.Archivio(base)
-    assert _user_version(base) == 1
+    assert _user_version(base) == V
     c = sqlite3.connect(base / "archivio.sqlite3")
     assert c.execute("SELECT titolo FROM pratiche WHERE id=?", (pid,)).fetchone()[0] == "Successione prova"
     c.close()
@@ -73,12 +79,12 @@ def test_manca_il_passo(tmp_path, monkeypatch):
     base = tmp_path / "dati"
     AR.Archivio(base)
     AR.chiudi_connessioni(base)
-    monkeypatch.setattr(AR, "SCHEMA_VERSIONE", 2)
-    monkeypatch.setattr(BK, "SCHEMA_VERSIONE", 2)
-    monkeypatch.setattr(AR, "MIGRAZIONI", {})
+    monkeypatch.setattr(AR, "SCHEMA_VERSIONE", V + 1)
+    monkeypatch.setattr(BK, "SCHEMA_VERSIONE", V + 1)
+    monkeypatch.setattr(AR, "MIGRAZIONI", dict(PASSI_VERI))
     with pytest.raises(RuntimeError, match="manca il passo"):
         AR.Archivio(base)
-    assert _user_version(base) == 1
+    assert _user_version(base) == V
 
 
 def test_ripristino_di_una_copia_di_una_versione_precedente(tmp_path, monkeypatch):
@@ -90,7 +96,7 @@ def test_ripristino_di_una_copia_di_una_versione_precedente(tmp_path, monkeypatc
     _versione_2(monkeypatch)
     nuova = AR.Archivio(tmp_path / "nuova")
     esito = nuova.ripristina(copia["percorso"])
-    assert esito["aggiornato_da_schema"] == 1 and _user_version(tmp_path / "nuova") == 2
+    assert esito["aggiornato_da_schema"] == V and _user_version(tmp_path / "nuova") == V + 1
     assert Servizio(nuova).leggi(pid)["dati"]["opzioni"]["formato_prova"] == 2
 
 
@@ -116,13 +122,13 @@ def test_copia_fallita_perche_un_altro_processo_ha_gia_aggiornato(tmp_path, monk
         con = sqlite3.connect(base / "archivio.sqlite3")          # l'altro processo: aggiorna e registra
         with con:
             _passo_1_2(con)
-            con.execute("PRAGMA user_version=2")
+            con.execute(f"PRAGMA user_version={V + 1}")
         con.close()
         from successioni.errori import DatiNonValidi
         raise DatiNonValidi("backup gia' esistente con lo stesso nome: riprova fra un secondo")
     monkeypatch.setattr(BK, "crea", crea_mentre_l_altro_aggiorna)
     sv2 = Servizio(AR.Archivio(base))
-    assert _user_version(base) == 2 and sv2.leggi(pid)["dati"]["opzioni"]["formato_prova"] == 2
+    assert _user_version(base) == V + 1 and sv2.leggi(pid)["dati"]["opzioni"]["formato_prova"] == 2
 
 
 def test_copie_prima_della_migrazione_con_nome_diverso_per_processo(tmp_path, monkeypatch):

@@ -53,6 +53,14 @@ Un file non si invia due volte: dopo un tentativo, anche incerto, si riconcilia 
 - `successioni backup <cartella>` copia database e allegati.
 - `successioni ripristina <backup> --destinazione <cartella nuova>` ripristina solo in una cartella nuova: non sovrascrive mai dati esistenti.
 
+## Fonte dei dati e documenti di lavoro
+- Accanto a ogni dato salvato un segno dice se ha una fonte: ○ nessuna, ? proposta da confermare, ✓ confermata, ! da riconfermare (il valore è cambiato dopo la conferma). Un clic apre la finestra della fonte: documento alla pagina, estratto evidenziato nel testo, «Conferma», «Rifiuta», «Collega una fonte».
+- I **documenti di lavoro** (lettere delle banche, estratti conto, atti) si aggiungono dalla finestra della fonte o dalla pagina dei documenti (quadro EG). Non si allegano alla dichiarazione e non entrano nel file. Un documento citato da una fonte non si può eliminare finché la fonte è in uso.
+- Claude (MCP) può leggere documenti e testo delle pagine e **proporre** una fonte; non può confermarla. In sola lettura non propone. Impostazioni > Preferenze: «Claude può leggere il testo dei documenti» e «I dati senza fonte confermata bloccano la generazione del file» (spenta di partenza).
+- Scheda *Controlli* > «Fonti dei dati»: fonti da confermare e dati senza fonte, con «Vai al dato», conferma di tutte le fonti di un quadro e stampa «Dati e fonti» (anche nel fascicolo).
+- Scansioni e foto: il testo si legge solo se sul PC è installato Tesseract (facoltativo, percorso in Impostazioni). Senza, il documento si vede e pagina ed estratto si indicano a mano.
+- Le fonti sono un registro dello studio: non cambiano la dichiarazione, le imposte né il file. Il programma non estrae i dati dai documenti.
+
 ## Cosa il programma NON fa
 - Non invia nulla all'Agenzia e non usa credenziali: l'invio nell'app è una prova simulata, quello reale si fa con gli strumenti ufficiali.
 - Quadri o casi non coperti: rinunce, trust, beni esteri, agevolazioni diverse da prima casa e art. 25, rappresentanti di legatari, testamento estero. Testamento con eredi e legatari persone fisiche: supportato (controllo locale su dati sintetici). Selezionarli blocca la finalizzazione.

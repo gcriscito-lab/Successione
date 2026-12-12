@@ -373,7 +373,10 @@ async function renderAllegati(main) {
   if (!S.P || S.P.pratica_id !== pid || (quadro() && quadro().id !== "EG")) return;
   main.append(albero);
   // file caricati non collegati a un rigo EG (vecchie conversioni, doppioni, originali gia' convertiti)
-  const liberi = a.filter(x => !usati.has(x.id));
+  const lavoro = await sezioneDocumentiLavoro(pid);
+  if (!S.P || S.P.pratica_id !== pid || (quadro() && quadro().id !== "EG")) return;
+  main.append(lavoro);
+  const liberi = a.filter(x => !usati.has(x.id) && x.uso !== "lavoro");   // i documenti di lavoro hanno la loro sezione
   if (liberi.length) {
     const doppi = liberi.some(x => x.ruolo === "derivato" || a.some(y => y.origine_id === x.id));
     const ul = h("ul", { class: "elenco-azioni" }, liberi.map(x => h("li", {}, x.nome + " — " + (x.ruolo === "originale" ? (a.some(y => y.origine_id === x.id) ? "originale già convertito" : "originale non usato") : "copia PDF/A non usata") + " ",

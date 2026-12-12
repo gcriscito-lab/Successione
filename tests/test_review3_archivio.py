@@ -24,7 +24,7 @@ from mcp.client import Client
 from starlette.testclient import TestClient
 
 from successioni import impostazioni
-from successioni.archivio import Archivio
+from successioni.archivio import SCHEMA_VERSIONE, Archivio
 from successioni.integrita import verifica_copia
 from successioni.mcp_server import costruisci
 from successioni.servizio import Servizio
@@ -107,7 +107,7 @@ def test_dopo_le_operazioni_il_file_principale_contiene_tutto(tmp_path):
         assert c.execute("SELECT COUNT(*) FROM pratiche").fetchone()[0] == 4      # senza WAL: dati nel file principale
     finally:
         c.close()
-    verifica_copia(base, 1)                                                      # integrita.py la accetta
+    verifica_copia(base, SCHEMA_VERSIONE)                                                      # integrita.py la accetta
     dest = Archivio(tmp_path / "nuova")
     dest.ripristina(base)                                                        # e si ripristina
     assert len(Servizio(dest).elenca()) == 4

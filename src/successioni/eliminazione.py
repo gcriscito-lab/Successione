@@ -102,6 +102,9 @@ class EliminazioneMixin:
                 for h in _impronte(j["input"]) | _impronte(j["risultato"]) | _impronte(j["errore"]):
                     impronte.setdefault(h, None)
             c.execute("DELETE FROM job WHERE pratica_id=?", (pratica_id,))
+            c.execute("DELETE FROM fonti WHERE pratica_id=?", (pratica_id,))      # registro delle fonti e testo delle pagine
+            c.execute("DELETE FROM documenti_pagine WHERE allegato_id IN (SELECT id FROM allegati WHERE pratica_id=?)",
+                      (pratica_id,))
             c.execute("DELETE FROM allegati WHERE pratica_id=?", (pratica_id,))
             c.execute("DELETE FROM richieste WHERE pratica_id=?", (pratica_id,))
             c.execute("DELETE FROM revisioni WHERE pratica_id=?", (pratica_id,))

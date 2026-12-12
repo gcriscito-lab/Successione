@@ -89,7 +89,8 @@ function campoInput(coll, id, campo, kind, val, onMod, tipoBene) {
   // e' gia' arrivato con «input», e la riga potrebbe non essere piu' quella mostrata. Un campo staccato dal documento non scrive.
   const f = () => { if (el.isConnected) onMod(campo, leggi(kind, el.value)); };
   el.addEventListener("input", f); el.addEventListener("change", f);
-  return h("div", {}, el, erroriCampo(el, err));
+  const segno = segnoFonte(path);
+  return segno ? h("div", { class: "con-fonte" }, el, segno, erroriCampo(el, err)) : h("div", {}, el, erroriCampo(el, err));
 }
 
 /* Valore gia' presente scritto in un altro modo ma equivalente per l'esportazione: «A/2» e «a2» valgono «A2»; per i diritti la
@@ -134,7 +135,8 @@ function campoStrutturato(sd, val, onMod, path) {
   const f = () => { mostraAiuto(); onMod(leggi("str", el.value)); };
   el.addEventListener("change", f);
   mostraAiuto();
-  return h("div", {}, el, dett, erroriCampo(el, err));
+  const segno = segnoFonte(path);
+  return segno ? h("div", { class: "con-fonte" }, el, segno, dett, erroriCampo(el, err)) : h("div", {}, el, dett, erroriCampo(el, err));
 }
 
 /* ---------- vista centrale ---------- */

@@ -186,7 +186,9 @@ function impPreferenzeRender(p) {
     } }, 'Pulisci ora')),
     numero('avviso_visura_giorni', 'Avvisa se la visura catastale ha più di (giorni)', 30, 365),
     casella('visura_blocca', 'Una visura vecchia o senza data blocca la finalizzazione', 'Il Fascicolo chiede visure di non più di tre mesi prima della presentazione. Se non spunti, è solo un avviso.'),
-    casella('mcp_sola_lettura', 'Claude (MCP) in sola lettura', 'Claude può leggere pratiche e controlli ma non modificare pratiche, generare file, allegare o fare backup. Vale subito, senza riavvio.'));
+    casella('mcp_sola_lettura', 'Claude (MCP) in sola lettura', 'Claude può leggere pratiche e controlli ma non modificare pratiche, generare file, allegare o fare backup. Vale subito, senza riavvio.'),
+    casella('mcp_testo_documenti', 'Claude (MCP) può leggere il testo dei documenti della pratica', 'Serve a Claude per proporre la fonte di un dato (documento, pagina, estratto). Se non spunti, Claude vede solo l’elenco dei documenti.'),
+    casella('fonti_bloccano', 'I dati senza fonte confermata bloccano la generazione del file', 'Scelta dello studio, non una regola dell’Agenzia. Se non spunti, i dati senza fonte restano solo un promemoria nei Controlli.'));
 }
 function impDiagnosiRender(componente) {
   const box = $('#impDiagnosi');
@@ -345,6 +347,7 @@ $("#bControlla").onclick = async () => {
   if (n && !(await conferma("Per controllare, il programma salva prima " + (n === 1 ? "la modifica in sospeso" : "le " + n + " modifiche in sospeso") + ". Continuare?", { titolo: "Controlla", si: "Salva e controlla" }))) return;
   if (n && !(await salvaTutto())) return;
   try { S.Q = await api("/api/pratiche/" + S.P.pratica_id + "/quadri"); } catch (e) { msg("Controllo non eseguito. " + e.message, "e"); return; }
+  await caricaFonti();
   vaiControlli();
 };
 $('#homeNuova').onclick = wizApri;

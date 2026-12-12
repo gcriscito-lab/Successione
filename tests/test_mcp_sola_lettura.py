@@ -59,6 +59,8 @@ def argomenti_scrittura(pid, aid):
         "duplica_pratica": {"pratica_id": pid, "chiave_richiesta": "ro-4"},
         "quote_salva": {"pratica_id": pid, "revisione_attesa": 2, "celle": [{"bene_id": "x", "persona_id": "y", "diritto": "1", "quota": "1/2"}]},
         "agevolazione_applica": {"pratica_id": pid, "revisione_attesa": 2, "codice": "P", "beni": ["x"], "persone": ["y"]},
+        "proponi_fonti": {"pratica_id": pid, "chiave_richiesta": "ro-5",
+                          "fonti": [{"percorso": "persone[p_defunto]", "allegato_id": aid, "pagina": 1, "estratto": "x"}]},
     }
 
 

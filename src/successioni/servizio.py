@@ -14,6 +14,7 @@ from .albero_genealogico import AlberoGenealogicoMixin
 from .allegati import AllegatiMixin
 from .elaborati import ElaboratiMixin
 from .eliminazione import EliminazioneMixin
+from .fonti import FontiMixin
 from .invio_servizio import InvioMixin
 from .visura_servizio import VisuraMixin
 from .quote_griglia import QuoteGrigliaMixin
@@ -75,7 +76,7 @@ PREFISSI = {"persone": "p", "beni": "b", "devoluzioni": "d", "passivita": "ps", 
 
 
 class Servizio(AllegatiMixin, AlberoGenealogicoMixin, ElaboratiMixin, InvioMixin, VisuraMixin, RicevuteCartellaMixin,
-               QuoteGrigliaMixin, EliminazioneMixin):
+               QuoteGrigliaMixin, EliminazioneMixin, FontiMixin):
     def __init__(self, archivio: Archivio | None = None):
         self.arch = archivio or Archivio()
 
@@ -186,7 +187,8 @@ class Servizio(AllegatiMixin, AlberoGenealogicoMixin, ElaboratiMixin, InvioMixin
                       (pid, 1, t, autore, canale, chiave, f"copia della pratica {pratica_id} (revisione {p['revisione']})",
                        json.dumps(dati)))
             risp = {"pratica_id": pid, "revisione": 1, "titolo": titolo, "da": pratica_id,
-                    "non_copiati": ["allegati e documenti del quadro EG", "preventivo e parcella", "file generati, controlli e invii"]}
+                    "non_copiati": ["allegati e documenti del quadro EG", "documenti di lavoro e fonti dei dati", "preventivo e parcella",
+                                    "file generati, controlli e invii"]}
             if chiave:
                 c.execute("INSERT INTO richieste VALUES(?,?,?,?,?,?)", (chiave, pid, "duplica_pratica", impr, json.dumps(risp), t))
             return risp
@@ -234,6 +236,24 @@ class Servizio(AllegatiMixin, AlberoGenealogicoMixin, ElaboratiMixin, InvioMixin
         if not isinstance(operazioni, (list, tuple)):
             raise DatiNonValidi("operazioni: attesa una lista di oggetti {op, ...}")
         impr = _impronta({"p": pratica_id, "r": revisione_attesa, "o": operazioni})
+        # fonte dei dati indicata insieme alla modifica (facoltativa): {"fonti": {campo: {allegato_id, pagina, estratto}}}
+        # nell'operazione; la chiave "*" indica la riga intera. Le fonti stanno fuori dai dati della pratica (fonti.py).
+        fonti_op: list[tuple[int, str]] = []
+        fonti_voci: list[dict] = []
+        for i, op in enumerate(operazioni):
+            f = op.get("fonti") if isinstance(op, dict) else None
+            if f is None:
+                continue
+            if not isinstance(f, dict) or op.get("op") not in ("upsert", "set") or (op.get("op") == "set" and op.get("sezione") != "opzioni"):
+                raise DatiNonValidi(f"operazione {i}: 'fonti' e' un oggetto {{campo: {{allegato_id, pagina, estratto}}}} e si usa "
+                                    "con upsert (campi di una riga) o con set della sezione opzioni")
+            for campo, voce in f.items():
+                if not isinstance(voce, dict):
+                    raise DatiNonValidi(f"operazione {i}: la fonte del campo '{campo}' deve essere un oggetto {{allegato_id, pagina, estratto}}")
+                fonti_op.append((i, campo))
+                fonti_voci.append(voce)
+        if fonti_voci:
+            fonti_voci = self._prepara_fonti(pratica_id, fonti_voci)
         with self.arch.transazione() as c:
             if chiave:
                 prec = self._richiesta(c, chiave, "aggiorna", impr)
@@ -251,8 +271,9 @@ class Servizio(AllegatiMixin, AlberoGenealogicoMixin, ElaboratiMixin, InvioMixin
                     revisione_corrente=p["revisione"], revisione_attesa=revisione_attesa, modifiche_successive=succ)
             vecchi = json.loads(p["dati"])
             nuovi = copy.deepcopy(vecchi)
+            id_op = {}
             for i, op in enumerate(operazioni):
-                self._applica(nuovi, op, origine, canale, i)
+                id_op[i] = self._applica(nuovi, op, origine, canale, i)
             errori = S.valida_forma(nuovi)
             # allegati dei righi EG: esistenti e della stessa pratica (letti nella stessa transazione, cosi' una
             # cancellazione concorrente non lascia righi collegati a un allegato inesistente)
@@ -268,6 +289,16 @@ class Servizio(AllegatiMixin, AlberoGenealogicoMixin, ElaboratiMixin, InvioMixin
             c.execute("INSERT INTO revisioni VALUES(?,?,?,?,?,?,?,?)",
                       (pratica_id, n, t, autore, canale, chiave, sommario, json.dumps(nuovi)))
             risp = {"pratica_id": pratica_id, "revisione": n, "sommario": sommario}
+            if fonti_voci:
+                voci = []
+                for (i, campo), voce in zip(fonti_op, fonti_voci):
+                    op = operazioni[i]
+                    if op["op"] == "set":
+                        percorso = f"opzioni.{campo}"
+                    else:
+                        percorso = f"{op['coll']}[{id_op[i]}]" + ("" if campo == "*" else f".{campo}")
+                    voci.append({**voce, "percorso": percorso})
+                risp["fonti"] = self._scrivi_fonti(c, pratica_id, nuovi, voci, autore, canale)
             if chiave:
                 c.execute("INSERT INTO richieste VALUES(?,?,?,?,?,?)",
                           (chiave, pratica_id, "aggiorna", impr, json.dumps(risp), t))
@@ -367,6 +398,8 @@ class Servizio(AllegatiMixin, AlberoGenealogicoMixin, ElaboratiMixin, InvioMixin
         return {"pratica_id": pratica_id, "revisione": d["revisione"], "quadri": Q.stato_quadri(d["dati"], v["rilievi"]),
                 "esito": v["esito"], "finalizzabile": v["finalizzabile"], "blocchi_finalizzazione": v["blocchi_finalizzazione"],
                 "rilievi": rilievi, "avvisi": v["avvisi"], "per_il_file": per_il_file,
+                # fonti dei dati: registro di lavoro, non incide su esito e finalizzabile (fonti.py)
+                "fonti": self.fonti_sintesi(pratica_id),
                 "ambito": v["ambito"]}
 
     # ------------------------------------------------------------------ interni
@@ -387,8 +420,12 @@ class Servizio(AllegatiMixin, AlberoGenealogicoMixin, ElaboratiMixin, InvioMixin
             if solo_cambiati is not None and r.get("id") in prima and prima[r.get("id")] == aid:
                 continue
             perc = f"documenti_ref[{r.get('id')}].allegato_id"
-            a = c.execute("SELECT pratica_id FROM allegati WHERE id=?", (aid,)).fetchone()
-            if a is None:
+            a = c.execute("SELECT pratica_id, uso FROM allegati WHERE id=?", (aid,)).fetchone()
+            if a is not None and a["pratica_id"] == pratica_id and a["uso"] == "lavoro":
+                err.append(S.Errore("ALLEGATO_DI_LAVORO", perc,
+                                    "il documento e' un documento di lavoro e non si allega alla dichiarazione: per usarlo nel "
+                                    "quadro EG cambiane prima l'uso in «documento da allegare»"))
+            elif a is None:
                 err.append(S.Errore("ALLEGATO_INESISTENTE", perc,
                                     f"l'allegato {aid!r} non esiste (eliminato o identificativo errato): sceglierne uno "
                                     "fra i file della pratica"))
@@ -453,6 +490,7 @@ class Servizio(AllegatiMixin, AlberoGenealogicoMixin, ElaboratiMixin, InvioMixin
                 else:
                     elemento[k] = v
                     elemento["_origine"][k] = origine
+            return eid
         elif tipo == "set":
             sez = op.get("sezione")
             if sez not in S.SEZIONI:

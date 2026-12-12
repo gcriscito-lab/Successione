@@ -26,17 +26,22 @@ class AllegatiMixin:
         return d
 
     def _registra(self, c, pratica_id, nome, percorso_tmp: Path, ruolo, origine_id, tipo_eg, finalita, persona_id,
-                  analisi, rapporto=None) -> dict:
+                  analisi, rapporto=None, uso: str = "eg") -> dict:
         h = hashlib.sha256(percorso_tmp.read_bytes()).hexdigest()
         dest = self.arch.percorso_allegato(h)
         self._scrivi_nel_deposito(percorso_tmp, dest, h)
         aid = "al_" + uuid.uuid4().hex[:12]
-        c.execute("INSERT INTO allegati VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        c.execute("INSERT INTO allegati(id, pratica_id, nome, sha256, bytes, percorso, ruolo, origine_id, tipo_eg, finalita, "
+                  "persona_id, analisi, rapporto, ts, uso) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                   (aid, pratica_id, nome, h, dest.stat().st_size, dest.relative_to(self.arch.base).as_posix(), ruolo,
                    origine_id, tipo_eg, finalita, persona_id, json.dumps(analisi),
-                   json.dumps(rapporto) if rapporto else None, ora()))
+                   json.dumps(rapporto) if rapporto else None, ora(), uso))
         return {"allegato_id": aid, "nome": nome, "sha256": h, "bytes": dest.stat().st_size, "ruolo": ruolo,
-                "analisi": analisi, "rapporto": rapporto}
+                "analisi": analisi, "rapporto": rapporto, "uso": uso}
+
+    #: uso di un allegato: 'eg' = documento per il quadro EG (entra nel file se un rigo EG lo cita); 'lavoro' = documento di
+    #: lavoro (lettere delle banche, estratti, appunti): resta nella pratica, serve da fonte dei dati, non entra mai nel file
+    USI_ALLEGATO = ("eg", "lavoro")
 
     @staticmethod
     def _sha_file(p: Path) -> str:
@@ -63,22 +68,30 @@ class AllegatiMixin:
 
     def acquisisci_file(self, pratica_id: str, percorso: Path | str, *, tipo_eg: str | None = None,
                         finalita: str | None = None, persona_id: str | None = None, nome: str | None = None,
-                        chiave: str | None = None, riusa_identico: bool = False) -> dict:
+                        chiave: str | None = None, riusa_identico: bool = False, uso: str = "eg") -> dict:
         """Acquisisce un file come ORIGINALE (mai modificato). Tipo/finalita' li indica chi chiama.
+
+        ``uso='lavoro'``: documento di lavoro (non si allega alla dichiarazione, non entra nel file XML): serve da fonte dei
+        dati (``fonti.py``).
 
         ``chiave``: idempotenza come per ``crea_pratica`` (tabella richieste): la ripetizione restituisce la stessa risposta
         con ``ripetuta``; la stessa chiave con un altro file o altri argomenti e' ``ChiaveRiutilizzata``.
         ``riusa_identico`` (canale MCP): se la pratica ha gia' un originale con stessa impronta, nome, tipo, finalita' e
         persona e il file nel deposito e' integro, si restituisce quello (``gia_presente``) invece di crearne un doppione."""
         self.leggi(pratica_id)  # esistenza
+        if uso not in self.USI_ALLEGATO:
+            raise DatiNonValidi("uso del documento non ammesso", ammessi=list(self.USI_ALLEGATO))
+        if uso == "lavoro" and tipo_eg:
+            raise DatiNonValidi("un documento di lavoro non ha un tipo del quadro EG: non si allega alla dichiarazione")
         p = Path(percorso)
         if not p.is_file():
             raise NonTrovato("file inesistente", percorso=str(p))
         nome = nome or p.name
         h = self._sha_file(p)
-        impr = hashlib.sha256(json.dumps({"p": pratica_id, "sha256": h, "nome": nome, "tipo_eg": tipo_eg,
-                                          "finalita": finalita, "persona_id": persona_id},
-                                         sort_keys=True).encode()).hexdigest()
+        base_impr = {"p": pratica_id, "sha256": h, "nome": nome, "tipo_eg": tipo_eg, "finalita": finalita, "persona_id": persona_id}
+        if uso != "eg":                    # le chiavi gia' usate per i documenti EG conservano la stessa impronta
+            base_impr["uso"] = uso
+        impr = hashlib.sha256(json.dumps(base_impr, sort_keys=True).encode()).hexdigest()
         analisi = pdfa.analizza_pdf(p)
         with self.arch.transazione() as c:
             if chiave:
@@ -88,16 +101,18 @@ class AllegatiMixin:
             risp = None
             if riusa_identico:
                 for r in c.execute("SELECT * FROM allegati WHERE pratica_id=? AND sha256=? AND ruolo='originale' AND nome=? "
-                                   "AND tipo_eg IS ? AND finalita IS ? AND persona_id IS ? ORDER BY ts",
-                                   (pratica_id, h, nome, tipo_eg, finalita, persona_id)):
+                                   "AND tipo_eg IS ? AND finalita IS ? AND persona_id IS ? AND uso=? ORDER BY ts",
+                                   (pratica_id, h, nome, tipo_eg, finalita, persona_id, uso)):
                     dep = self.arch.base / r["percorso"]
                     if dep.is_file() and self._sha_file(dep) == h:
                         risp = {"allegato_id": r["id"], "nome": r["nome"], "sha256": h, "bytes": r["bytes"],
                                 "ruolo": r["ruolo"], "analisi": json.loads(r["analisi"]) if r["analisi"] else None,
-                                "rapporto": json.loads(r["rapporto"]) if r["rapporto"] else None, "gia_presente": True}
+                                "rapporto": json.loads(r["rapporto"]) if r["rapporto"] else None, "uso": uso,
+                                "gia_presente": True}
                         break
             if risp is None:
-                risp = self._registra(c, pratica_id, nome, p, "originale", None, tipo_eg, finalita, persona_id, analisi)
+                risp = self._registra(c, pratica_id, nome, p, "originale", None, tipo_eg, finalita, persona_id, analisi,
+                                      uso=uso)
             if chiave:
                 c.execute("INSERT INTO richieste VALUES(?,?,?,?,?,?)",
                           (chiave, pratica_id, "acquisisci_allegato", impr, json.dumps(risp), ora()))
@@ -197,8 +212,27 @@ class AllegatiMixin:
     def _usi_altre_pratiche(self, c, allegato_id: str, pratica_id: str) -> bool:
         return any(u["pratica_id"] != pratica_id for u in self._usi_in(c, allegato_id, pratica_id))
 
-    def _cancella_in(self, c, r) -> None:
-        """Cancellazione della riga e (se l'impronta non serve piu') del file, dentro la transazione ``c``."""
+    @staticmethod
+    def _citato_come_fonte(c, allegato_id: str) -> list[str]:
+        """Percorsi dei dati che citano il documento come fonte (escluse le fonti rifiutate o superate)."""
+        return [x["percorso"] for x in c.execute(
+            "SELECT DISTINCT percorso FROM fonti WHERE allegato_id=? AND stato IN ('proposta','confermata')", (allegato_id,))]
+
+    def _cancella_in(self, c, r, sostituto: str | None = None) -> None:
+        """Cancellazione della riga e (se l'impronta non serve piu') del file, dentro la transazione ``c``.
+
+        Fonti dei dati (``fonti.py``): con ``sostituto`` (il PDF/A che prende il posto dell'originale: stesse pagine) le fonti
+        passano a quello; senza, un documento ancora citato come fonte non si cancella (``DatiNonValidi`` con i dati che lo
+        citano). Le fonti rifiutate o superate del documento e il testo delle sue pagine si cancellano con lui."""
+        if sostituto:
+            c.execute("UPDATE fonti SET allegato_id=? WHERE allegato_id=?", (sostituto, r["id"]))
+        else:
+            citato = self._citato_come_fonte(c, r["id"])
+            if citato:
+                raise DatiNonValidi("il documento e' citato come fonte di alcuni dati: togli prima quelle fonti",
+                                    allegato_id=r["id"], dati=citato)
+            c.execute("DELETE FROM fonti WHERE allegato_id=?", (r["id"],))
+        c.execute("DELETE FROM documenti_pagine WHERE allegato_id=?", (r["id"],))
         c.execute("DELETE FROM allegati WHERE id=?", (r["id"],))
         if self._impronta_in_uso(c, r["sha256"]):
             return
@@ -206,7 +240,7 @@ class AllegatiMixin:
         if p.is_file() and p.name == r["sha256"]:
             p.unlink()
 
-    def _cancella_riga(self, r, *, se_non_usato: bool = False) -> None:
+    def _cancella_riga(self, r, *, se_non_usato: bool = False, sostituto: str | None = None) -> None:
         """Toglie la riga; il file del deposito si cancella solo se l'impronta non serve piu' a nessuno.
 
         Con ``se_non_usato`` i righi EG che usano l'allegato si ricontrollano DENTRO la transazione che cancella: un
@@ -225,7 +259,7 @@ class AllegatiMixin:
                     raise DatiNonValidi("l'allegato e' usato nel quadro EG: togli prima il rigo o sostituisci il file",
                                         allegato_id=r["id"], righi=[u["id"] for u in usi],
                                         pratiche=sorted({u["pratica_id"] for u in usi}))
-            self._cancella_in(c, r)
+            self._cancella_in(c, r, sostituto)
 
     @staticmethod
     def _impronta_in_uso(c, h: str) -> bool:
@@ -263,7 +297,7 @@ class AllegatiMixin:
             for x in conv:
                 if x["id"] != tenere["id"] and x["id"] not in usati:
                     try:
-                        self._cancella_riga(x, se_non_usato=True)
+                        self._cancella_riga(x, se_non_usato=True, sostituto=tenere["id"])
                     except DatiNonValidi:
                         continue                     # collegato nel frattempo a un rigo EG: resta
                     rimossi.append(x["id"])
@@ -276,7 +310,7 @@ class AllegatiMixin:
                 continue
             spostati += self._sposta_riferimenti(pratica_id, o["id"], tenere["id"], canale)
             try:
-                self._cancella_riga(o, se_non_usato=True)
+                self._cancella_riga(o, se_non_usato=True, sostituto=tenere["id"])
             except DatiNonValidi:
                 continue                             # ancora (o di nuovo) usato da un rigo EG: l'originale resta
             rimossi.append(o["id"])
@@ -370,7 +404,7 @@ class AllegatiMixin:
                 gia, rap_gia = self._derivato_esistente(allegato_id, c)
                 d = None if gia is not None else self._registra(
                     c, r["pratica_id"], Path(r["nome"]).stem + "_pdfa.pdf", out, "derivato", allegato_id,
-                    r["tipo_eg"], r["finalita"], r["persona_id"], an_d, rapporto)
+                    r["tipo_eg"], r["finalita"], r["persona_id"], an_d, rapporto, uso=r["uso"])
         if gia is not None:
             return self._esito_gia_convertito(r, gia, rap_gia, sostituisci_originale, canale)
         esito = val["esito"]  # conforme / non_conforme / non_verificato
@@ -428,7 +462,7 @@ class AllegatiMixin:
         spostati = self._sposta_riferimenti(originale["pratica_id"], originale["id"], derivato_id, canale)
         try:
             # ricontrollo dei righi EG nella stessa transazione della cancellazione (aggiornamenti concorrenti)
-            self._cancella_riga(originale, se_non_usato=True)
+            self._cancella_riga(originale, se_non_usato=True, sostituto=derivato_id)   # le fonti seguono il PDF/A
         except DatiNonValidi as e:
             return {"originale_rimosso": False, "righi_eg_aggiornati": spostati,
                     "motivo_originale_conservato": "l'originale e' stato collegato a un rigo EG durante la conversione: "
@@ -467,5 +501,5 @@ class AllegatiMixin:
                                 "livello": livello}
                     registrate.append(self._registra(c, r["pratica_id"], nome, Path(p), "derivato", allegato_id,
                                                      r["tipo_eg"], r["finalita"], r["persona_id"],
-                                                     pdfa.analizza_pdf(p), rapporto))
+                                                     pdfa.analizza_pdf(p), rapporto, uso=r["uso"]))
         return {"allegato_id": allegato_id, "azione": rap["azione"], "parti": registrate, "rapporto": sintesi}

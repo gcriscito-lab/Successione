@@ -275,10 +275,12 @@ function insControlli(ins) {
       h("ul", { class: "avvisi-elenco" }, gruppo.map(x => h("li", {}, h("span", {}, nomeDatoAvviso(x) + (uguali ? "" : ": " + x.messaggio)),
         x.quadro && x.percorso ? h("button", { class: "lk", onclick: () => vaiA(x) }, "Vai al dato") : null)))));
   }
-  if (!q.rilievi.length) { if (!el) ins.append(h("p", { class: "ok esito-ok" }, "Nessun rilievo: il file si può generare.")); return; }
+  const sezFonti = sezioneFontiControlli();
+  if (!q.rilievi.length) { if (!el) ins.append(h("p", { class: "ok esito-ok" }, "Nessun rilievo: il file si può generare.")); if (sezFonti) ins.append(sezFonti); return; }
   const ul = h("ul", { class: "rl" });
   for (const r of q.rilievi) ul.append(h("li", {}, h("button", { onclick: () => vaiA(r) }, h("span", { class: "sigla" }, r.quadro), h("span", {}, h("div", {}, r.messaggio), rimedio(r), h("div", { class: "cod" }, r.codice + " · " + r.percorso)))));
   ins.append(ul);
+  if (sezFonti) ins.append(sezFonti);
 }
 /* Cio' che blocca «Genera file» (server: quadri().per_il_file, revisione di usabilita' del 14/11/2026): un solo elenco, uguale
    nei Controlli, in File e invio e nei quadri calcolati, ogni voce con «Vai al dato». */

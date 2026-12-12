@@ -33,12 +33,13 @@ STRUMENTI_LETTURA = frozenset({
     "verifica_pratica", "stato_quadri", "stato_elaborati", "invio_stato", "decodifica_codice_fiscale",
     "file_in_ingresso", "elenca_allegati", "diagnosi", "valori_catastali", "brogliaccio", "stima_imposte",
     "codice_comune", "tabelle_calcolo", "visura_stato", "quote_griglia", "agevolazioni_guidate",
+    "documenti_lavoro", "testo_pagina", "fonti_pratica",
 })
 STRUMENTI_SCRITTURA = frozenset({
     "crea_pratica", "aggiorna_pratica", "esporta_xml", "controllo_ufficiale", "registra_esito_controllo", "backup_archivio", "stampa_modello",
     "invio_prepara", "importa_xml_telematico", "acquisisci_allegato", "prepara_pdfa", "suddividi_allegato",
     "riordina_allegati", "genera_albero_genealogico", "visura_carica", "visura_applica", "duplica_pratica",
-    "quote_salva", "agevolazione_applica",
+    "quote_salva", "agevolazione_applica", "proponi_fonti",
 })
 MESSAGGIO_SOLA_LETTURA = ("Claude è in sola lettura: modifica disattivata nelle Impostazioni → Operatività e sicurezza. "
                           "Lo strumento non è stato eseguito e nulla è stato modificato.")
@@ -153,7 +154,12 @@ def costruisci(servizio: Servizio | None = None) -> MCPServer:
         """Applica in modo atomico una lista di operazioni. Conflitto di revisione = nessuna modifica. Con op 'remove' toglie
         elementi dalla pratica: e' una modifica distruttiva della revisione corrente, ma le revisioni precedenti restano
         conservate (revisioni_pratica, leggi_pratica con 'revisione') e si possono confrontare o ripristinare. Con op 'ordina'
-        ({op: 'ordina', coll, ids}) si cambia l'ordine delle righe di una collezione: 'ids' elenca tutte le righe nel nuovo ordine."""
+        ({op: 'ordina', coll, ids}) si cambia l'ordine delle righe di una collezione: 'ids' elenca tutte le righe nel nuovo ordine.
+        Fonte del dato (facoltativa): in un'operazione upsert, o set della sezione opzioni, la chiave 'fonti' indica per ciascun
+        campo il documento da cui viene: {"fonti": {"valore": {"allegato_id": "al_...", "pagina": 2, "estratto": "saldo al
+        12/03/2026 euro 18.450,00"}}}; la chiave "*" vale per la riga intera. La fonte nasce 'proposta': la conferma il
+        professionista nell'interfaccia. Senza 'fonti' la modifica resta valida (dato senza fonte). Le fonti non fanno parte
+        della dichiarazione e non cambiano il file."""
         return sv.aggiorna(pratica_id, revisione_attesa, operazioni, chiave=chiave_richiesta,
                            autore="assistente", canale="mcp")
 
@@ -346,13 +352,15 @@ def costruisci(servizio: Servizio | None = None) -> MCPServer:
     @tool(ann=SCRITTURA)
     def acquisisci_allegato(pratica_id: str, nome_file: str, tipo_eg: str | None = None,
                             finalita: str | None = None, persona_id: str | None = None,
-                            chiave_richiesta: str | None = None) -> dict:
+                            chiave_richiesta: str | None = None, uso: str = "eg") -> dict:
         """Acquisisce un file della cartella d'ingresso come originale; tipo e finalita' li indica il chiamante.
+        uso 'eg' (predefinito): documento per il quadro EG; uso 'lavoro': documento di lavoro (lettera della banca, estratto
+        conto, appunto) che resta nella pratica come fonte dei dati e non entra mai nel file (senza tipo_eg).
         Idempotente: se la pratica ha gia' un originale con lo stesso contenuto (impronta), nome, tipo, finalita' e persona,
         restituisce quello ('gia_presente': true) senza duplicarlo. Con 'chiave_richiesta' una ripetizione restituisce la
         stessa risposta ('ripetuta': true); la stessa chiave con argomenti diversi e' un errore."""
         return sv.acquisisci_da_ingresso(pratica_id, nome_file, tipo_eg=tipo_eg, finalita=finalita,
-                                         persona_id=persona_id, chiave=chiave_richiesta, riusa_identico=True)
+                                         persona_id=persona_id, chiave=chiave_richiesta, riusa_identico=True, uso=uso)
 
     # puo' rimuovere l'originale (sostituisci_originale=True): distruttivo; una seconda chiamata riusa il PDF/A gia' creato
     @tool(ann=ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=False))
@@ -388,6 +396,40 @@ def costruisci(servizio: Servizio | None = None) -> MCPServer:
     def elenca_allegati(pratica_id: str) -> list[dict]:
         """Originali e derivati con analisi e rapporto."""
         return sv.elenca_allegati(pratica_id)
+
+    @tool
+    def documenti_lavoro(pratica_id: str) -> list[dict]:
+        """Documenti di lavoro della pratica (non allegati alla dichiarazione, mai nel file XML): nome, stato del testo
+        (disponibile, parziale, assente, non_leggibile; numero di pagine) e quante fonti li citano. Anche i documenti del
+        quadro EG (elenca_allegati) si possono citare come fonte."""
+        return sv.documenti_lavoro(pratica_id)
+
+    @tool
+    def testo_pagina(allegato_id: str, pagina: int) -> dict:
+        """Testo di una pagina di un documento della pratica (di lavoro o del quadro EG), letto in locale. 'metodo': testo
+        (dal PDF), ocr, nessuno (scansione senza OCR: testo vuoto con avviso). Serve a indicare la fonte di un dato con
+        pagina ed estratto; il programma non estrae dati dal documento."""
+        from . import impostazioni
+        if not impostazioni.preferenze(sv.arch.base).get("mcp_testo_documenti", True):
+            raise DatiNonValidi("la lettura del testo dei documenti da parte di Claude e' disattivata nelle Impostazioni "
+                                "(Operativita' e sicurezza)")
+        return sv.testo_pagina(allegato_id, pagina)
+
+    @tool
+    def fonti_pratica(pratica_id: str, stato: str | None = None, quadro: str | None = None) -> dict:
+        """Registro delle fonti della pratica: per ogni dato il documento, la pagina, l'estratto, chi l'ha proposto e lo stato
+        (proposta, confermata, da_riconfermare se il valore e' cambiato dopo la conferma, rifiutata, superata). 'riepilogo' e
+        'senza_fonte' dicono quali dati non hanno ancora una fonte. Filtri facoltativi: stato, quadro (es. 'EB'). Il registro
+        e' di lavoro: non fa parte della dichiarazione."""
+        return sv.fonti_pratica(pratica_id, stato, quadro)
+
+    @tool(ann=SCRITTURA)
+    def proponi_fonti(pratica_id: str, fonti: list[dict], chiave_richiesta: str) -> dict:
+        """Propone la fonte di dati GIA' presenti, senza modificarli: fonti = [{percorso, allegato_id, pagina, estratto}], con
+        percorso come 'beni[b_xxx].valore' (un campo), 'beni[b_xxx]' (riga intera) o 'opzioni....'. L'estratto e' breve (al
+        massimo 300 caratteri) e riporta le parole del documento. La pratica non cambia (stessa revisione, stesso file). Le
+        fonti nascono 'proposta': conferma e rifiuto sono del professionista nell'interfaccia, non di Claude."""
+        return sv.proponi_fonti(pratica_id, fonti, chiave=chiave_richiesta, autore="assistente", canale="mcp")
 
     return mcp
 

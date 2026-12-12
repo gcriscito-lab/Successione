@@ -673,7 +673,7 @@ class AlberoGenealogicoMixin:
             righe = c.execute("SELECT * FROM allegati WHERE pratica_id=?", (pratica_id,)).fetchall()
             for r in righe:
                 if (r["id"] in usati or self._marcatore(r) is None or (r["id"] not in nuovi and r["id"] not in preesistenti)
-                        or self._usi_altre_pratiche(c, r["id"], pratica_id)):
+                        or self._usi_altre_pratiche(c, r["id"], pratica_id) or self._citato_come_fonte(c, r["id"])):
                     continue
                 self._cancella_in(c, r)
                 eliminati.append(r["id"])
