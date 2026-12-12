@@ -7,7 +7,7 @@ Fonti (nessuna regola ricavata dalla memoria):
   annotazioni di ``DataDecesso`` (anno <= anno della prima dichiarazione), ``ImpostaIpotecariaVersata``,
   ``ImpostaCatastaleVersata``, ``ImpostaCalcolata/ImpostaVersata``, ``Circoscrizioni_Numero``.
 - Fascicolo I (Nov 2023): p. PDF 11-12 (tipo di dichiarazione, codici 1/2/3, «sostituisce integralmente la precedente»),
-  p. PDF 13 (estremi della prima dichiarazione), pp. PDF 42-47 (righi EF6, EF8, EF12, EF14, EF15, EF16, EF18bis col. 3).
+  p. PDF 13 (estremi della prima dichiarazione), pp. PDF 41-47 (righi EF6 p. 41, EF8 p. 42, EF12 ed EF14 p. 44, EF15, EF16, EF18bis col. 3 p. 47).
 
 Perimetro: codici 1, 2 e 3. Con il codice 3 (integrativa con sola documentazione) il file contiene solo frontespizio e quadro EG
 (`e_integrativa` e `frontespizio.riduci_per_integrativa`); il calcolo dell'imposta non si applica.
@@ -35,7 +35,7 @@ CHIAVI_SOSTITUTIVA = ("codice_sostitutiva", "prima_anno", "prima_volume", "prima
                       "ipotecaria_versata", "catastale_versata", "successione_versata", "circoscrizioni_nuove")
 FONTE_TIPO = "fornituraSUC13_v1.xsd Frontespizio/TipoDichiarazione; Fascicolo I p. PDF 11-12"
 FONTE_ESTREMI = "fornituraSUC13_v1.xsd EstremiPrimaDichiarazione_Type; Fascicolo I p. PDF 13"
-FONTE_VERSATE = "Fascicolo I pp. PDF 42-47 (righi EF6, EF12, EF18bis col. 3); annotazioni XSD ...Versata"
+FONTE_VERSATE = "Fascicolo I pp. PDF 41-47 (righi EF6 p. 41, EF12 p. 44, EF18bis col. 3 p. 47); annotazioni XSD ...Versata"
 VOLUMI_TELEMATICI = ("88888", "88889")
 _PERC = "opzioni.telematico.dichiarazione."
 

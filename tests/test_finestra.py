@@ -38,6 +38,13 @@ def test_domanda_alla_chiusura():
     assert "salvataggio" in F._testo_chiusura({"modifiche": 0, "salvataggio": True})
 
 
+def test_misura_minima_non_supera_lo_schermo():
+    assert F.misura_minima((1920, 1032)) == F.MISURA_MINIMA == (1280, 680)
+    assert F.misura_minima((1097, 577)) == (1097, 577)       # 1920x1080 al 175%
+    assert F.misura_minima((1366, 728)) == (1280, 680)
+    assert F.misura_minima(()) == F.MISURA_MINIMA            # area non disponibile
+
+
 def test_handle_inesistente_non_porta_davanti_nulla():
     assert F.finestra_viva(0, 0) is False
     assert F.porta_in_primo_piano(0, os.getpid()) is False
@@ -176,6 +183,13 @@ def test_finestra_vera_avvio_seconda_apertura_e_chiusura(tmp_path):
         titolo = ctypes.create_unicode_buffer(100)
         u.GetWindowTextW(h, titolo, 100)
         assert titolo.value == "Successioni" and u.IsWindowVisible(h)
+        # misura minima (R3): ridotta a 600x400 resta della misura minima (pixel logici: questo processo non gestisce i DPI)
+        u.ShowWindow(h, 9)                                   # SW_RESTORE
+        u.MoveWindow(h, 0, 0, 600, 400, True)
+        r = ctypes.wintypes.RECT()
+        u.GetWindowRect(h, ctypes.byref(r))
+        mw, mh = F.misura_minima()
+        assert r.right - r.left >= mw - 2 and r.bottom - r.top >= mh - 2, (r.right - r.left, r.bottom - r.top, mw, mh)
         # secondo avvio (doppio clic sul collegamento): nessun secondo programma, torna subito
         t0 = time.time()
         r = subprocess.run([sys.executable, "-s", str(WIN / "avvia_successioni.py"), "gui"], env=env,
