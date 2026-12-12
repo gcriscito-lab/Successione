@@ -1,6 +1,36 @@
 Novità del programma (le più recenti in alto)
 
-12 dicembre 2026 — la fonte di ogni dato (in lavorazione, non ancora nel programma installato)
+12 dicembre 2026 — versione 0.6.0
+Contiene tutte le novità dopo la 0.5.0, descritte qui sotto con la loro data, più quelle elencate in questa voce. Imposte,
+regole di calcolo e file telematico non cambiano: la data delle regole resta l'11 dicembre 2026.
+
+Per aggiornare: Installa.cmd dal nuovo pacchetto. Prima di sostituire il programma fa una copia di sicurezza dell'archivio;
+pratiche, impostazioni e configurazione restano. Attenzione: alla prima apertura l'archivio passa al formato nuovo (vedi «la
+fonte di ogni dato») e da quel momento la versione 0.5 non lo apre più. Per tornare alla 0.5 si ripristina la copia fatta
+prima dell'aggiornamento; le modifiche successive si perdono.
+
+Anche in questa versione
+- Pagina iniziale più veloce: lo stato di ogni pratica resta salvato e si ricalcola solo per le pratiche cambiate. All'avvio
+  il programma lo prepara mentre si apre la finestra.
+- La casella «Cerca una pratica» trova anche cognome, nome e codice fiscale del defunto e degli altri soggetti, non solo il
+  titolo.
+- La finestra del programma non si stringe sotto 1280 × 680 punti (o sotto lo spazio disponibile sullo schermo, se è più
+  piccolo).
+- Documentazione: dichiarazione sostitutiva (codice 3 compreso, Fascicolo I pp. 41-47) e quadri disponibili allineati a ciò
+  che il programma fa davvero.
+
+Preparati ma ancora senza pulsanti (arrivano in una versione successiva)
+- Archiviare una pratica conclusa: resta nell'archivio, va in fondo all'elenco e non conta fra quelle da lavorare.
+- Preparare la dichiarazione sostitutiva da una pratica già presentata: nuova pratica con gli estremi di registrazione presi
+  dall'attestazione e i righi EF6 ed EF12 dai righi EF8 ed EF14 del file trasmesso, ciascuno con la sua fonte; da verificare a
+  mano l'imposta di successione già versata e i casi dubbi (sostitutiva di una sostitutiva, pagamento non andato a buon fine).
+
+Limiti aperti
+- Restano quelli della versione 0.5.0.
+- Invio con Entratel-Multifile e lettura delle scansioni con Tesseract non ancora provati con il programma vero: vedi le voci
+  dell'11 e del 12 dicembre.
+
+12 dicembre 2026 — la fonte di ogni dato
 - Accanto a ogni dato salvato c'è un piccolo segno: ○ senza fonte, ? fonte proposta da confermare, ✓ fonte confermata,
   ! da riconfermare. Un clic apre il documento alla pagina indicata, con le parole da cui viene il dato evidenziate nel testo
   della pagina, e i pulsanti «Conferma» e «Rifiuta» (o «Togli»).

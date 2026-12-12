@@ -1,6 +1,18 @@
-# Stato dei lavori (aggiornato 2026-12-11)
+# Stato dei lavori (aggiornato 2026-12-12)
 
-## Fonte del dato (2026-12-12, ramo e worktree `fonte-del-dato` da `550d9d7`, NON unito, niente commit)
+## Versione 0.6.0 (2026-12-12, ramo `rilascio-0.6.0`)
+- Unisce: lato server della 0.6 (`474bcb3` stato salvato della pagina iniziale e archiviazione, `a518e0f` sostitutiva
+  preparata dal server, `133dfac` finestra minima e documenti, `bd010e0` correzioni dalla revisione indipendente), invio con
+  Entratel-Multifile e avvio senza console (`1f7b187`, `ead0219`), fonte del dato con archivio schema 2 (`35d059a`, `c5c72fb`),
+  conferme interne e avvisi «Da sistemare» (`b1c270f`, `f4fdbe5`), ricerca per persone nella pagina iniziale (`aee8535`).
+- Regole: `VERSIONE_REGOLE` invariata (2026-12-11); nessun file di calcolo cambiato dalla 0.5.0.
+- Archivio: `SCHEMA_VERSIONE = 2`; la 0.5 non apre un archivio aggiornato (copia `prima-migrazione-1-2`). Tabelle aggiuntive
+  `pratiche_archiviate` e `stato_pratiche` create a parte (`Archivio._crea_aggiuntive`), senza passo di migrazione.
+- Senza interfaccia: archiviazione (`POST /api/pratiche/{pid}/archivia`) e sostitutiva (`POST /api/pratiche/{pid}/sostitutiva`).
+- Da collaudare: primo invio vero con Multifile; OCR con Tesseract; sostitutiva su una pratica realmente registrata.
+- Novita' per lo studio: `docs/NOVITA.md`, voce «versione 0.6.0».
+
+## Fonte del dato (2026-12-12, commit `35d059a` del ramo `fonte-del-dato`, unito nella 0.6.0)
 - Analisi e scelte: `docs/PROPOSTE_fonte_del_dato.md`. Nessuna regola fiscale o civilistica nuova: nessun dubbio da
   registrare in `docs/regole/`.
 - Archivio: `SCHEMA_VERSIONE = 2`; `MIGRAZIONI = {1: _passo_1_2}` (colonna `allegati.uso`, tabelle `documenti_pagine` e
