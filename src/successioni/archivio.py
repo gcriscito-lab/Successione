@@ -183,6 +183,19 @@ class Archivio:
             raise
         c.execute("COMMIT")
 
+    def assicura_aggiuntive(self) -> None:
+        """Crea le tabelle aggiuntive se mancano: dopo un ripristino (anche fatto da un altro processo mentre questo era aperto
+        sulla stessa cartella) l'archivio puo' essere quello di una versione precedente."""
+        c = self._apri()
+        try:
+            self._crea_aggiuntive(c)
+        finally:
+            c.close()
+
+    @staticmethod
+    def manca_tabella(e: Exception) -> bool:
+        return isinstance(e, sqlite3.OperationalError) and "no such table" in str(e)
+
     def _aggiorna_schema(self, v_iniziale: int) -> None:
         """Porta un archivio di una versione precedente a SCHEMA_VERSIONE con i passi di MIGRAZIONI. Prima una copia di
         sicurezza (``backup_archivio.crea``, verificata alla versione di partenza); poi tutti i passi in una sola transazione
@@ -455,6 +468,7 @@ class Archivio:
         if v_sorg < SCHEMA_VERSIONE:          # copia di una versione precedente: si aggiorna subito, con le stesse garanzie
             self._aggiorna_schema(v_sorg)
             esito['aggiornato_da_schema'] = v_sorg
+        self.assicura_aggiuntive()            # copia di una 0.5: tabelle aggiunte nella 0.6 (senza cambio di schema)
         return esito
 
     #: voci create da sole dal programma, ammesse nella destinazione di un ripristino: ``allegati``/``elaborati`` e

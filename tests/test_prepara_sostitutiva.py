@@ -36,9 +36,14 @@ def _trasmessa(sv, pid, xml=XML, modalita="manuale", protocollo="261001123456789
     """Copia congelata con un tentativo «trasmesso» (come dopo un invio riuscito), senza alcun trasporto."""
     ad = InvioAdattatore(sv.arch)
     a = ad.deposito.salva_bytes(xml, "dichiarazione.xml", "telematico")
-    t, _ = ad.job.crea(TIPO_TENTATIVO, pid, {"modalita": modalita}, stato="trasmesso", risultato={"protocollo": protocollo})
-    ad.job.crea(TIPO_COPIA, pid, {"manifest": [{"ruolo": "telematico"}], "revisione": sv.leggi(pid)["revisione"]},
-                stato="trasmessa", risultato={"artefatti": [a], "tentativi": [t["job_id"]]})
+    p = sv.leggi(pid)
+    copia, _ = ad.job.crea(TIPO_COPIA, pid, {"manifest": [{"ruolo": "telematico"}], "revisione": p["revisione"],
+                                             "impronta_dichiarativa": p["impronta_dichiarativa"]},
+                           stato="trasmessa", risultato={"artefatti": [a]})
+    t, _ = ad.job.crea(TIPO_TENTATIVO, pid, {"modalita": modalita, "copia_id": copia["job_id"]}, stato="trasmesso",
+                       risultato={"protocollo": protocollo})
+    ad.job.annota(copia["job_id"], {"tentativi": [t["job_id"]]})
+    return t["job_id"]
 
 
 def _campi(r):
@@ -62,7 +67,8 @@ def test_sostitutiva_dal_file_trasmesso(tmp_path):
     assert "EF8" in comp[P + "ipotecaria_versata"]["fonte"] and "p. PDF 41" in comp[P + "ipotecaria_versata"]["fonte"]
     assert "EF14" in comp[P + "catastale_versata"]["fonte"] and "p. PDF 44" in comp[P + "catastale_versata"]["fonte"]
     assert "attestazione «a.pdf»" in comp[P + "prima_numero"]["fonte"]
-    assert r["riferimenti"]["invio"]["protocollo"] == "26100112345678901"
+    assert r["riferimenti"]["invio"]["protocollo"] == "26100112345678901" and "avviso" not in r["riferimenti"]["invio"]
+    assert "pagamento non confermato" in r["riferimenti"]["ricevute"]["avviso"]          # nessuna ricevuta di pagamento
     assert "registrazione" not in d["note"] and "preventivo" not in d["note"]
     assert SO.leggi(d)[1] == []                                     # nessun rilievo sugli estremi o sugli importi
     assert sv.leggi(pid) == prima                                   # la pratica di partenza non cambia
@@ -132,3 +138,24 @@ def test_rotta_web_e_richiesta_ripetuta(tmp_path):
     assert r2["pratica_id"] == r1.json()["pratica_id"] and r2["ripetuta"]
     assert cl.post(f"/api/pratiche/{pid}/sostitutiva?t=t", json={"codice": "9"}).status_code == 422
     assert cl.post("/api/pratiche/pr_x/sostitutiva?t=t", json={}).status_code == 404
+
+
+def test_pagamento_negativo_niente_imposte_gia_versate(tmp_path):
+    sv, pid = _pratica(tmp_path)
+    tid = _trasmessa(sv, pid)
+    sv.ricevuta_acquisisci(pid, tid, b"%PDF-1.4 ricevuta sintetica", nome="pagamento.pdf", tipo="pagamento", esito="negativo")
+    r = sv.prepara_sostitutiva(pid, "2")
+    comp, manca = _campi(r)
+    assert P + "ipotecaria_versata" not in comp and "pagamento negativo" in manca[P + "ipotecaria_versata"]
+    assert r["riferimenti"]["ricevute"]["pagamento"] == "negativo"
+
+
+def test_avviso_solo_se_cambiano_i_dati_dichiarati(tmp_path):
+    sv, pid = _pratica(tmp_path, registrazione=None)
+    _trasmessa(sv, pid)
+    # estremi di registrazione acquisiti DOPO l'invio (nuova revisione, solo note): nessun avviso
+    sv.aggiorna(pid, sv.leggi(pid)["revisione"], [{"op": "set", "sezione": "note", "campi": {"registrazione": REG}}])
+    assert "avviso" not in sv.prepara_sostitutiva(pid, "2")["riferimenti"]["invio"]
+    sv.aggiorna(pid, sv.leggi(pid)["revisione"], [{"op": "upsert", "coll": "persone", "id": "p_defunto1",
+                                                     "campi": {"nome": "Mariano"}}])
+    assert "cambiati dopo l'invio" in sv.prepara_sostitutiva(pid, "2")["riferimenti"]["invio"]["avviso"]

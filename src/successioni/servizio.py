@@ -5,6 +5,7 @@ import copy
 import hashlib
 import json
 import re
+import sqlite3
 import uuid
 
 from . import quadri as Q
@@ -138,12 +139,20 @@ class Servizio(AllegatiMixin, AlberoGenealogicoMixin, ElaboratiMixin, InvioMixin
             v = p.get("data_decesso")
             return v if isinstance(v, str) else None
         # «archiviata» (0.6): data in cui il professionista l'ha messa da parte, altrimenti None (tabella pratiche_archiviate)
-        with self.arch.lettura() as c:
-            return [{**{k: r[k] for k in ("id", "titolo", "creata", "aggiornata", "revisione")}, "data_decesso": decesso(r["dati"]),
-                     "archiviata": r["archiviata"]}
-                    for r in c.execute("SELECT p.id, p.titolo, p.creata, p.aggiornata, p.revisione, p.dati, a.ts AS archiviata "
-                                       "FROM pratiche p LEFT JOIN pratiche_archiviate a ON a.pratica_id = p.id "
-                                       "ORDER BY p.aggiornata DESC")]
+        def leggi():
+            with self.arch.lettura() as c:
+                return [{**{k: r[k] for k in ("id", "titolo", "creata", "aggiornata", "revisione")},
+                         "data_decesso": decesso(r["dati"]), "archiviata": r["archiviata"]}
+                        for r in c.execute("SELECT p.id, p.titolo, p.creata, p.aggiornata, p.revisione, p.dati, "
+                                           "a.ts AS archiviata FROM pratiche p LEFT JOIN pratiche_archiviate a "
+                                           "ON a.pratica_id = p.id ORDER BY p.aggiornata DESC")]
+        try:
+            return leggi()
+        except sqlite3.OperationalError as e:      # archivio ripristinato da un altro processo: tabelle 0.6 mancanti
+            if not self.arch.manca_tabella(e):
+                raise
+            self.arch.assicura_aggiuntive()
+            return leggi()
 
     def archivia_pratica(self, pratica_id: str, archiviata: bool = True, *, autore="utente", canale="gui") -> dict:
         """Mette da parte una pratica (pagina iniziale, filtro «Archiviate») o la riporta fra le altre (``archiviata=False``).
@@ -231,6 +240,7 @@ class Servizio(AllegatiMixin, AlberoGenealogicoMixin, ElaboratiMixin, InvioMixin
                     xml = None
                 return {"copia_id": copia["job_id"], "tentativo_id": tid,
                         "protocollo": t["risultato"]["protocollo"], "revisione": copia["input"].get("revisione"),
+                        "impronta_dichiarativa": copia["input"].get("impronta_dichiarativa"),
                         "modalita": ad._modalita_tentativo(t), "xml": xml}
         return None
 
@@ -296,14 +306,29 @@ class Servizio(AllegatiMixin, AlberoGenealogicoMixin, ElaboratiMixin, InvioMixin
             motivo_ef = "il file trasmesso non e' leggibile nell'archivio: riporta il rigo {r} della dichiarazione sostituita"
         else:
             riferimenti["invio"] = {k: invio[k] for k in ("protocollo", "copia_id", "revisione", "modalita")}
-            if invio.get("revisione") is not None and invio["revisione"] != p["revisione"]:
-                riferimenti["invio"]["avviso"] = (f"la pratica di partenza e' stata modificata dopo l'invio (inviata la revisione "
-                                                  f"{invio['revisione']}, copiata la {p['revisione']})")
+            # solo i dati dichiarati contano: le note (es. gli estremi di registrazione acquisiti dopo l'invio) no
+            if invio.get("impronta_dichiarativa") and invio["impronta_dichiarativa"] != impronta_dichiarativa(p["dati"]):
+                riferimenti["invio"]["avviso"] = (f"i dati dichiarati della pratica di partenza sono cambiati dopo l'invio "
+                                                  f"(inviata la revisione {invio['revisione']}, copiata la {p['revisione']})")
+            try:
+                ric = self.ricevute_stato(pratica_id, invio["tentativo_id"])
+            except Exception as e:
+                ric = {"errore": str(e)}
+            riferimenti["ricevute"] = {k: ric.get(k) for k in ("registrazione", "pagamento", "errore") if ric.get(k)}
+            esito_ko = next((f"{k} {ric[k]}" for k in ("registrazione", "pagamento")
+                             if str(ric.get(k) or "").startswith(("scartat", "negativ", "contraddittorio"))), None)
             try:
                 letti = SO.dati_dichiarazione_trasmessa(invio["xml"])
             except Exception as e:
                 letti = None
                 motivo_ef = f"file trasmesso non leggibile ({type(e).__name__}): riporta il rigo {{r}} della dichiarazione sostituita"
+            if letti is not None and esito_ko:
+                motivo_ef = (f"le ricevute dell'invio indicano {esito_ko}: l'imposta del rigo {{r}} potrebbe non essere stata "
+                             "versata, da verificare a mano")
+                letti = None
+            elif letti is not None and str(ric.get("pagamento") or "") != "positivo":
+                riferimenti["ricevute"]["avviso"] = ("pagamento non confermato da una ricevuta positiva: verifica che le imposte "
+                                                     "dei righi EF8 ed EF14 siano state davvero versate")
             if letti is not None:
                 if letti["ef18bis"]:
                     riferimenti["imposta_successione_dichiarata"] = letti["ef18bis"]

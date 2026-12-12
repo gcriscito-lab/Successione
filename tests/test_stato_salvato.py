@@ -12,6 +12,7 @@ from successioni.archivio import Archivio
 from successioni.errori import NonTrovato
 from successioni.servizio import Servizio
 from successioni.web import crea_app
+from test_correzioni_codex import pratica_con_allegati
 
 OGGI = date(2026, 11, 7)
 
@@ -177,3 +178,87 @@ def test_rotta_web_archivia(tmp_path):
     assert cl.post(f"/api/pratiche/{a}/archivia?t=t", json={"archiviata": False}).json()["archiviata"] is None
     assert cl.post("/api/pratiche/pr_x/archivia?t=t", json={}).status_code == 404
     assert cl.post(f"/api/pratiche/{a}/archivia?t=t", json={"archiviata": "si"}).status_code == 422
+
+
+def test_cambio_delle_preferenze_ricalcola(tmp_path, conta, monkeypatch):
+    from successioni import impostazioni as IMP
+    sv = _sv(tmp_path)
+    _pratica(sv, "A")
+    C.cruscotto(sv, oggi=OGGI)
+    conta.clear()
+    originale = IMP.preferenze
+    monkeypatch.setattr(IMP, "preferenze", lambda *a, **k: {**originale(*a, **k), "visura_blocca": True})
+    C.cruscotto(sv, oggi=OGGI)
+    assert len(conta) == 1
+
+
+def _al_file(tmp_path):
+    sv, pid = pratica_con_allegati(tmp_path)
+    v = C.cruscotto(sv, oggi=OGGI)["pratiche"][0]
+    assert v["tappe"]["dati"] == "fatto" and v["tappe"]["file"] in ("corrente", "problema"), v["tappe"]
+    return sv, pid
+
+
+def test_errore_passeggero_non_si_salva(tmp_path, conta, monkeypatch):
+    sv, pid = _al_file(tmp_path)
+    conta.clear()
+    originale = C.motivi_file
+
+    def occupato(*a, **k):
+        raise sqlite3.OperationalError("database is locked")
+    monkeypatch.setattr(C, "motivi_file", occupato)
+    sv.aggiorna(pid, sv.leggi(pid)["revisione"], [{"op": "set", "sezione": "opzioni", "campi": {"tipo_dichiarazione": "originaria"}}])
+    assert "non calcolabile" in C.cruscotto(sv, oggi=OGGI)["pratiche"][0]["azione"]["testo"]
+    monkeypatch.setattr(C, "motivi_file", originale)
+    conta.clear()
+    assert "non calcolabile" not in C.cruscotto(sv, oggi=OGGI)["pratiche"][0]["azione"]["testo"]
+    assert conta == [pid]                                    # ricalcolata: lo stato con l'errore non era stato salvato
+
+
+def test_pratica_eliminata_durante_il_calcolo(tmp_path, monkeypatch):
+    sv, pid = _al_file(tmp_path)
+    sv.aggiorna(pid, sv.leggi(pid)["revisione"], [{"op": "set", "sezione": "opzioni", "campi": {"tipo_dichiarazione": "originaria"}}])
+    calcolata = []
+    originale_stato, originale_leggi = C.stato_pratica, sv.leggi
+    monkeypatch.setattr(C, "stato_pratica", lambda *a: (calcolata.append(1), originale_stato(*a))[1])
+
+    def leggi(p_id, *a, **k):
+        if calcolata:
+            raise NonTrovato("pratica inesistente")
+        return originale_leggi(p_id, *a, **k)
+    monkeypatch.setattr(sv, "leggi", leggi)
+    c = C.cruscotto(sv, oggi=OGGI)
+    assert c["totale"] == 1 and c["pratiche"][0]["azione"]["testo"].startswith("Apri la pratica")
+
+
+def test_voce_con_errore_ha_la_ricerca(tmp_path, monkeypatch):
+    sv = _sv(tmp_path)
+    _pratica(sv, "A")
+
+    def guasto(*a, **k):
+        raise RuntimeError("guasto")
+    monkeypatch.setattr(sv, "quadri", guasto)
+    v = C.cruscotto(sv, oggi=OGGI)["pratiche"][0]
+    assert v["errore"] and "rossi" in v["cerca"]
+
+
+def test_archiviate_non_contano_fra_le_altre_da_lavorare(tmp_path):
+    sv = _sv(tmp_path)
+    a, b = _pratica(sv, "A"), _pratica(sv, "B")
+    sv.archivia_pratica(b)
+    c = C.cruscotto(sv, oggi=OGGI, limite=1)
+    assert c["altre"] == 1 and c["altre_da_lavorare"] == 0
+
+
+def test_tabelle_tolte_da_un_altro_processo_si_ricreano(tmp_path):
+    """Come dopo il ripristino di una copia 0.5 fatto da un altro processo mentre questo e' aperto sulla stessa cartella."""
+    sv = _sv(tmp_path)
+    pid = _pratica(sv, "A")
+    c = sqlite3.connect(sv.arch.db_path)
+    c.execute("DROP TABLE stato_pratiche")
+    c.execute("DROP TABLE pratiche_archiviate")
+    c.commit()
+    c.close()
+    assert sv.elenca()[0]["id"] == pid
+    assert C.cruscotto(sv, oggi=OGGI)["totale"] == 1
+    sv.archivia_pratica(pid)

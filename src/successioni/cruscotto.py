@@ -22,6 +22,7 @@ import json
 import re
 import sqlite3
 import threading
+import uuid
 from datetime import date
 from pathlib import Path
 
@@ -110,8 +111,8 @@ def motivi_file(sv, pid: str, dati: dict, export: dict) -> list[dict]:
         es = esporta_xml(dati, ContestoExport(cf_fornitore=cf, tipo_fornitore=str(forn.get("tipo") or "1"), scopo="completo",
                                               allegati=sv._allegati_export(pid, dati),
                                               impegno_codice=forn.get("impegno_codice"), data_impegno=forn.get("data_impegno")))
-    except Exception as e:                  # es. allegato alterato: e' esso stesso il motivo
-        return [{"messaggio": str(e), "percorso": None}]
+    except Exception as e:                  # es. allegato alterato: e' esso stesso il motivo (ma puo' essere passeggero)
+        return [{"messaggio": str(e), "percorso": None, "passeggero": True}]
     if es.xml is not None and es.completo:
         return []
     return _motivi_export({"errori": [e.asdict() for e in es.errori], "quadri_mancanti": [e.asdict() for e in es.quadri_mancanti],
@@ -122,11 +123,14 @@ def _azione_file(sv, pid: str, dati: dict, ex: dict) -> dict:
     try:
         motivi = motivi_file(sv, pid, dati, ex)
     except Exception as e:
-        motivi = [{"messaggio": f"stato del file non calcolabile: {e}", "percorso": None}]
+        motivi = [{"messaggio": f"stato del file non calcolabile: {e}", "percorso": None, "passeggero": True}]
     if motivi:
         m = motivi[0]
-        return {"testo": "Il file non si può ancora generare: " + m["messaggio"], "altri": len(motivi) - 1,
-                "livello": "problema", "dove": _dove(dati, m["percorso"])}
+        out = {"testo": "Il file non si può ancora generare: " + m["messaggio"], "altri": len(motivi) - 1,
+               "livello": "problema", "dove": _dove(dati, m["percorso"])}
+        if m.get("passeggero"):
+            out["_passeggero"] = True       # errore di calcolo, non un dato: non si salva (cruscotto._stati)
+        return out
     return {"testo": "Dati cambiati: rigenera il file telematico" if ex.get("stato") == "obsoleto" else "Genera il file telematico",
             "dove": {"sel": "FILE"}}
 
@@ -196,11 +200,15 @@ def stato_pratica(sv, p: dict, oggi: date) -> dict:
     except Exception as e:                 # il cruscotto non deve mai bloccare la pagina iniziale
         out["errore"] = str(e)
         out["azione"] = {"testo": "Apri la pratica per verificarne lo stato", "dove": {"sel": "AN"}}
+        try:
+            out["cerca"] = testo_ricerca(sv.leggi(pid)["dati"])
+        except Exception:
+            out["cerca"] = str(p.get("titolo") or "").lower()
         return out
     try:
         out["termine"] = _termine(p.get("data_decesso"), oggi, _decorrenza(dati))
     except Exception:
-        pass
+        out["_passeggero"] = True
     ex, ct, tr = st["export"], st["controllo_ufficiale"], st["trasmissione"]
     rilievi = q.get("rilievi") or []
     fatto = {
@@ -222,7 +230,7 @@ def stato_pratica(sv, p: dict, oggi: date) -> dict:
                                  and not _esito_negativo(ric))
             out["ricevute"] = {k: ric.get(k) for k in ("registrazione", "pagamento", "volture")}
         except Exception:
-            pass
+            out["_passeggero"] = True        # stato delle ricevute non letto: si ricalcola alla prossima apertura
     corrente = next((t for t in TAPPE if not fatto[t]), None)
     out["_decorrenza"] = _decorrenza_sicura(dati)
     out["cerca"] = testo_ricerca(dati)
@@ -261,8 +269,15 @@ def _completa_file(sv, v: dict) -> bool:
     if "_file_export" not in v:
         return False
     ex = v.pop("_file_export")
-    dati = sv.leggi(v["pratica_id"])["dati"]
+    try:
+        dati = sv.leggi(v["pratica_id"])["dati"]
+    except Exception:                       # es. pratica eliminata nel frattempo: la pagina iniziale si carica lo stesso
+        v["_passeggero"] = True
+        v["azione"] = {"testo": "Apri la pratica per verificarne lo stato", "dove": {"sel": "AN"}}
+        return False
     v["azione"] = _azione_file(sv, v["pratica_id"], dati, ex)
+    if v["azione"].pop("_passeggero", False):
+        v["_passeggero"] = True
     if v["azione"].get("livello") == "problema":
         v["tappe"]["file"] = "problema"
     return True
@@ -300,10 +315,17 @@ def _blocco(sv) -> threading.Lock:
         return _BLOCCHI.setdefault(k, threading.Lock())
 
 
-def _globale() -> str:
-    from . import __version__
+def _globale(sv) -> str:
+    """Parte della chiave comune a tutte le pratiche: formato, versioni del programma e delle regole, e le impostazioni che
+    cambiano i rilievi (preferenze, per esempio ``visura_blocca``) o i dati proposti (profilo dello studio)."""
+    from . import __version__, impostazioni
     from .versioni import VERSIONE_REGOLE
-    return f"{FORMATO_STATO}|{__version__}|{VERSIONE_REGOLE}"
+    try:
+        imp = json.dumps([impostazioni.preferenze(sv.arch.base), impostazioni.profilo_studio(sv.arch.base)], sort_keys=True,
+                         ensure_ascii=False, default=str)
+    except Exception:                       # impostazioni non leggibili: chiave che non coincide mai, si ricalcola
+        imp = "illeggibili " + uuid.uuid4().hex
+    return f"{FORMATO_STATO}|{__version__}|{VERSIONE_REGOLE}|{hashlib.sha256(imp.encode('utf-8')).hexdigest()[:16]}"
 
 
 def _impronte(c) -> dict[str, str]:
@@ -348,10 +370,17 @@ def _stati(sv, elenco: list[dict], oggi: date, limite: int, salvare: bool = True
     Restituisce voci con i campi interni («_...»), ordinate: da lavorare per termine, poi completate, poi archiviate."""
     impronte, salvati = {}, {}
     if salvare:
-        with sv.arch.lettura() as c:
-            impronte = _impronte(c)
-            salvati = {r[0]: (r[1], r[2]) for r in c.execute("SELECT pratica_id, chiave, stato FROM stato_pratiche")}
-    glob, giorno = _globale(), oggi.isoformat()
+        def leggi():
+            with sv.arch.lettura() as c:
+                return _impronte(c), {r[0]: (r[1], r[2]) for r in c.execute("SELECT pratica_id, chiave, stato FROM stato_pratiche")}
+        try:
+            impronte, salvati = leggi()
+        except sqlite3.OperationalError as e:      # archivio ripristinato da un altro processo: tabelle 0.6 mancanti
+            if not sv.arch.manca_tabella(e):
+                raise
+            sv.arch.assicura_aggiuntive()
+            impronte, salvati = leggi()
+    glob, giorno = (_globale(sv) if salvare else ""), oggi.isoformat()
     voci, nuovi = [], {}
     for p in elenco:
         chiave = glob + "|" + impronte.get(p["id"], "")
@@ -367,7 +396,7 @@ def _stati(sv, elenco: list[dict], oggi: date, limite: int, salvare: bool = True
         if v is None:
             v = stato_pratica(sv, p, oggi)
             v["_giorno"] = giorno
-            if not v.get("errore"):                       # un errore puo' essere passeggero (archivio occupato): non si salva
+            if not v.get("errore") and not v.get("_passeggero"):   # un errore puo' essere passeggero: non si salva
                 nuovi[p["id"]] = (chiave, v)
         v.update(pratica_id=p["id"], titolo=p["titolo"], aggiornata=p.get("aggiornata"), archiviata=p.get("archiviata"),
                  termine=_termine(p.get("data_decesso"), oggi, v.get("_decorrenza")))
@@ -377,8 +406,10 @@ def _stati(sv, elenco: list[dict], oggi: date, limite: int, salvare: bool = True
     # pratiche per cui calcolare il motivo del file avviene DOPO l'ordinamento.
     voci.sort(key=lambda v: (bool(v.get("archiviata")), bool(v.get("completata")), (v["termine"] or {}).get("giorni", 10**6)))
     for v in voci[:limite]:
-        if not v.get("archiviata") and _completa_file(sv, v) and not v.get("errore"):
+        if not v.get("archiviata") and _completa_file(sv, v) and not v.get("errore") and not v.get("_passeggero"):
             nuovi[v["pratica_id"]] = (v["_chiave"], v)
+        elif v.get("_passeggero"):
+            nuovi.pop(v["pratica_id"], None)              # appena calcolata ma con un errore di calcolo: non si salva
     if salvare:
         _salva_stati(sv, nuovi)
     return voci
@@ -407,7 +438,7 @@ def cruscotto(sv, limite: int = 12, oggi: date | None = None, tutte: bool = Fals
         mostrate, nascoste = voci, []
     return {"oggi": oggi.isoformat(), "tappe": [{"id": t, "nome": NOMI[t]} for t in TAPPE], "pratiche": mostrate,
             "totale": len(voci), "altre": len(nascoste),
-            "altre_da_lavorare": sum(1 for v in nascoste if not v.get("completata")),
+            "altre_da_lavorare": sum(1 for v in nascoste if not v.get("completata") and not v.get("archiviata")),
             "nota": "Termine: dodici mesi dalla decorrenza indicata nel frontespizio o, se manca, dalla data del decesso."}
 
 
