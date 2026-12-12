@@ -128,6 +128,42 @@ def leggi(dati: dict, data_decesso: date | None = None) -> tuple[Sostitutiva | N
     return Sostitutiva(cod, anno, vol, num, *versate, circoscrizioni_nuove=nuove), []
 
 
+FONTE_EF6 = "Fascicolo I p. PDF 41 (rigo EF6: imposta ipotecaria gia' versata = rigo EF8 della dichiarazione che si sostituisce)"
+FONTE_EF12 = ("Fascicolo I p. PDF 44 (rigo EF12: imposta catastale gia' versata nelle precedenti dichiarazioni = rigo EF14 della "
+              "dichiarazione che si sostituisce)")
+
+
+def dati_dichiarazione_trasmessa(xml: bytes) -> dict:
+    """Righi del file telematico di una dichiarazione gia' trasmessa che servono alla sua sostitutiva (0.6, 11/12/2026).
+
+    Restituisce ``{"sostitutiva": bool, "dichiarazioni": n, "ef8": str|None, "ef14": str|None, "ef18bis": {...}}``:
+    EF8 = ``QuadroEF/SezioneI_ImpostaIpotecaria/ImpostaIpotecariaDaVersare``, EF14 =
+    ``QuadroEF/SezioneII_ImpostaCatastale/ImpostaCatastaleDaVersare`` (gli stessi elementi che scrive l'esportazione, quadri_efgh);
+    ``ef18bis`` = ``SezioneVBis_ImpostaSuccessione/ImpostaCalcolata`` (solo come riferimento). ``None`` = rigo non presente nel
+    file. Lettura senza entita' esterne ne' rete (come l'importazione)."""
+    from lxml import etree
+    radice = etree.fromstring(xml, parser=etree.XMLParser(resolve_entities=False, no_network=True))
+
+    def nome(e) -> str:
+        return etree.QName(e).localname if isinstance(e.tag, str) else ""
+
+    def figlio(e, n):
+        return next((f for f in (e if e is not None else []) if nome(f) == n), None)
+
+    def testo(e):
+        return (e.text or "").strip() if e is not None and (e.text or "").strip() else None
+
+    quadri = [e for e in radice.iter() if nome(e) == "QuadroEF"]
+    ef = quadri[0] if len(quadri) == 1 else None
+    ic = figlio(figlio(ef, "SezioneVBis_ImpostaSuccessione"), "ImpostaCalcolata")
+    return {"sostitutiva": any(nome(e) == "DichiarazioneSostitutiva" for e in radice.iter()),
+            "dichiarazioni": sum(1 for e in radice.iter() if nome(e) == "Frontespizio"),
+            "quadri_ef": len(quadri),
+            "ef8": testo(figlio(figlio(ef, "SezioneI_ImpostaIpotecaria"), "ImpostaIpotecariaDaVersare")),
+            "ef14": testo(figlio(figlio(ef, "SezioneII_ImpostaCatastale"), "ImpostaCatastaleDaVersare")),
+            "ef18bis": {nome(f): testo(f) for f in (ic if ic is not None else []) if nome(f)}}
+
+
 def tipo_dichiarazione_xml(s: Sostitutiva | None) -> dict:
     """Parte iniziale di ``Frontespizio/TipoDichiarazione`` (prima di ``Devoluzione``)."""
     if s is None:
