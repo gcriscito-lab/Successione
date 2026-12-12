@@ -1,5 +1,36 @@
 Novità del programma (le più recenti in alto)
 
+12 dicembre 2026 — la fonte di ogni dato (in lavorazione, non ancora nel programma installato)
+- Accanto a ogni dato salvato c'è un piccolo segno: ○ senza fonte, ? fonte proposta da confermare, ✓ fonte confermata,
+  ! da riconfermare. Un clic apre il documento alla pagina indicata, con le parole da cui viene il dato evidenziate nel testo
+  della pagina, e i pulsanti «Conferma» e «Rifiuta» (o «Togli»).
+- Documenti di lavoro: lettere delle banche, estratti conto, atti, appunti (PDF, TIFF, JPG, PNG). Restano nella pratica, non
+  si allegano alla dichiarazione e non entrano nel file. Si aggiungono dalla finestra della fonte o dalla pagina dei
+  documenti (quadro EG), dove hanno una sezione separata.
+- Per collegare una fonte si scelgono documento, pagina e, se si vuole, un estratto breve (al massimo 300 caratteri). La
+  fonte può valere per un solo dato o per tutta la riga. Un dato può avere più fonti; quella indicata dal professionista
+  nasce già confermata.
+- Se il valore cambia dopo la conferma, la fonte passa a «da riconfermare»: resta visibile il valore per cui era stata
+  confermata.
+- Claude può leggere l'elenco dei documenti e il testo delle pagine e proporre la fonte di un dato, anche mentre lo compila.
+  Non può confermare né rifiutare: la conferma si dà solo qui, nel programma. In sola lettura (predefinita) non propone
+  nulla. In Impostazioni si può togliere a Claude la lettura del testo dei documenti.
+- Controlli: in fondo, «Fonti dei dati» con «Fonti da confermare» e «Dati senza fonte», ogni voce con «Vai al dato», e
+  «Conferma tutte le fonti del quadro…». È un promemoria: non blocca il file. Chi vuole che lo blocchi lo sceglie in
+  Impostazioni > Preferenze (spento di partenza; è una scelta dello studio, non una regola dell'Agenzia).
+- Stampa «Dati e fonti»: per ogni quadro compilato e ogni rigo, il valore, il documento, la pagina, l'estratto, chi ha
+  confermato e quando; su carta intestata. Entra nel fascicolo della pratica se c'è almeno una fonte.
+- Testo delle scansioni: il programma legge il testo dei PDF che lo contengono. Per scansioni e foto serve Tesseract (OCR
+  sul PC, facoltativo; percorso in Impostazioni). Se non c'è, il documento si vede lo stesso e il programma lo dice: pagina
+  ed estratto si indicano a mano. Su questo PC Tesseract non è installato: la lettura delle scansioni non è stata provata
+  con il programma vero.
+- Niente estrazione automatica dei dati dai documenti. Il file telematico e le imposte non cambiano: le fonti sono un
+  registro dello studio, fuori dalla dichiarazione (provato: stesso file, byte per byte, con e senza fonti).
+- Archivio: alla prima apertura il programma fa una copia di sicurezza e aggiunge le tabelle nuove. Da quel momento la
+  versione 0.5 non apre più l'archivio: per tornare alla 0.5 si ripristina la copia di sicurezza fatta prima
+  dell'aggiornamento (le modifiche successive si perdono). Duplicando una pratica
+  o facendone la copia anonima, documenti di lavoro e fonti non vengono copiati.
+
 11 dicembre 2026 — invio all'Agenzia dal programma con Entratel-Multifile
 - Nella scheda «File e invio», con la copia confermata, il pulsante «Invia all'Agenzia con Entratel-Multifile…» autentica
   e invia la dichiarazione con Entratel-Multifile installato sul PC. Prima chiede conferma; la password dell'ambiente di

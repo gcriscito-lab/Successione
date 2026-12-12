@@ -13,7 +13,33 @@ import time
 from contextlib import contextmanager
 from pathlib import Path
 
-SCHEMA_VERSIONE = 1
+SCHEMA_VERSIONE = 2
+
+#: Tabelle dello schema 2 (fonte del dato): testo delle pagine dei documenti e registro delle fonti. Stanno fuori dal JSON della
+#: pratica: non entrano nell'XML, nell'impronta dichiarativa ne' nelle revisioni.
+DDL_SCHEMA_2 = (
+    """CREATE TABLE IF NOT EXISTS documenti_pagine(
+  allegato_id TEXT NOT NULL REFERENCES allegati(id), pagina INTEGER NOT NULL,
+  testo TEXT NOT NULL, metodo TEXT NOT NULL CHECK(metodo IN ('testo','ocr','nessuno')), ts TEXT NOT NULL,
+  PRIMARY KEY(allegato_id, pagina))""",
+    """CREATE TABLE IF NOT EXISTS fonti(
+  id TEXT PRIMARY KEY, pratica_id TEXT NOT NULL REFERENCES pratiche(id), percorso TEXT NOT NULL,
+  allegato_id TEXT NOT NULL REFERENCES allegati(id), pagina INTEGER NOT NULL,
+  estratto TEXT NOT NULL, estratto_trovato INTEGER,
+  autore TEXT NOT NULL, canale TEXT NOT NULL, creata TEXT NOT NULL,
+  stato TEXT NOT NULL CHECK(stato IN ('proposta','confermata','rifiutata','superata')),
+  valore TEXT, valore_impronta TEXT, confermata_da TEXT, confermata_il TEXT)""",
+    "CREATE INDEX IF NOT EXISTS fonti_pratica ON fonti(pratica_id, percorso)",
+    "CREATE INDEX IF NOT EXISTS fonti_allegato ON fonti(allegato_id)",
+)
+
+
+def _passo_1_2(c) -> None:
+    """Schema 1 (fino alla 0.5.0) -> 2: uso dell'allegato ('eg' per quelli esistenti, 'lavoro' per i documenti che non si
+    allegano alla dichiarazione), testo per pagina e registro delle fonti. Nessun dato esistente viene modificato."""
+    c.execute("ALTER TABLE allegati ADD COLUMN uso TEXT NOT NULL DEFAULT 'eg' CHECK(uso IN ('eg','lavoro'))")
+    for stmt in DDL_SCHEMA_2:
+        c.execute(stmt)
 
 #: Migrazioni dell'archivio (11/12/2026): chiave = versione di partenza, valore = funzione(c) che porta lo schema e i dati
 #: (anche il JSON delle pratiche in ``pratiche.dati`` e ``revisioni.dati``) alla versione successiva, dentro la transazione
@@ -21,7 +47,7 @@ SCHEMA_VERSIONE = 1
 #: formato dei dati: aumentare SCHEMA_VERSIONE e aggiungere qui il passo (con una prova in tests/test_migrazioni.py).
 #: Nei passi usare SOLO ``c.execute``/``c.executemany``, MAI ``c.executescript``: fa un COMMIT implicito e la transazione unica
 #: non c'e' piu' (aggiornamento a meta'); ``_aggiorna_schema`` lo riconosce e lo segnala indicando la copia di sicurezza.
-MIGRAZIONI: dict = {}
+MIGRAZIONI: dict = {1: _passo_1_2}
 
 
 def versione_db(percorso: Path | str) -> int:
@@ -48,15 +74,18 @@ CREATE TABLE IF NOT EXISTS allegati(
   id TEXT PRIMARY KEY, pratica_id TEXT NOT NULL REFERENCES pratiche(id), nome TEXT NOT NULL,
   sha256 TEXT NOT NULL, bytes INTEGER NOT NULL, percorso TEXT NOT NULL,
   ruolo TEXT NOT NULL CHECK(ruolo IN ('originale','derivato')), origine_id TEXT,
-  tipo_eg TEXT, finalita TEXT, persona_id TEXT, analisi TEXT, rapporto TEXT, ts TEXT NOT NULL);
+  tipo_eg TEXT, finalita TEXT, persona_id TEXT, analisi TEXT, rapporto TEXT, ts TEXT NOT NULL,
+  uso TEXT NOT NULL DEFAULT 'eg' CHECK(uso IN ('eg','lavoro')));
 CREATE TABLE IF NOT EXISTS job(
   id TEXT PRIMARY KEY, tipo TEXT NOT NULL, pratica_id TEXT, stato TEXT NOT NULL,
   input TEXT, risultato TEXT, errore TEXT, creato TEXT NOT NULL, aggiornato TEXT NOT NULL);
 """
 
 #: Tabelle aggiunte nella versione 0.6 (11/12/2026) SENZA cambiare SCHEMA_VERSIONE: non toccano il formato dei dati esistenti,
-#: un programma 0.5 le ignora (si puo' tornare indietro senza ripristinare copie) e la cancellazione di una pratica le svuota da
-#: sola (ON DELETE CASCADE, anche con il codice di eliminazione della 0.5). Si creano all'apertura se mancano.
+#: da sole non impedirebbero a un programma 0.5 di aprire l'archivio e la cancellazione di una pratica le svuota da sola (ON
+#: DELETE CASCADE). Si creano all'apertura se mancano. ATTENZIONE (12/12/2026): la stessa versione porta lo schema a 2 con la
+#: fonte del dato (``_passo_1_2``), e un programma 0.5 rifiuta un archivio con schema 2: per tornare alla 0.5 si ripristina la
+#: copia di sicurezza ``prima-migrazione-1-2``.
 #: - ``pratiche_archiviate``: pratiche messe da parte dal professionista (pagina iniziale); non e' un dato della dichiarazione:
 #:   archiviare non crea revisioni e non rende superati file, controlli o invii.
 #: - ``stato_pratiche``: stato della pagina iniziale gia' calcolato (``cruscotto``), con la chiave di cio' da cui dipende;
@@ -151,7 +180,7 @@ class Archivio:
                 c.execute("BEGIN IMMEDIATE")
                 try:
                     if c.execute("PRAGMA user_version").fetchone()[0] == 0:
-                        for stmt in filter(None, (s.strip() for s in DDL.split(";"))):
+                        for stmt in [*filter(None, (s.strip() for s in DDL.split(";"))), *DDL_SCHEMA_2]:
                             c.execute(stmt)
                         c.execute(f"PRAGMA user_version={SCHEMA_VERSIONE}")
                 except BaseException:
@@ -391,7 +420,7 @@ class Archivio:
 
     def e_vuoto(self) -> bool:
         with self.lettura() as c:
-            for tabella in ('pratiche', 'revisioni', 'richieste', 'allegati', 'job'):
+            for tabella in ('pratiche', 'revisioni', 'richieste', 'allegati', 'job', 'documenti_pagine', 'fonti'):
                 if c.execute(f"SELECT COUNT(*) FROM {tabella}").fetchone()[0]:
                     return False
         return not any(p.is_file() for cart in ("allegati", "elaborati") if (self.base / cart).exists()

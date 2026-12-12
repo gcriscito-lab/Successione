@@ -65,7 +65,7 @@ def test_riordina_toglie_doppioni_e_originali_convertiti(tmp_path):
     riga = sv._riga_allegato(d1)
     with sv.arch.transazione() as c:
         c.execute("INSERT INTO allegati SELECT 'al_doppione01', pratica_id, nome, sha256, bytes, percorso, ruolo, origine_id, tipo_eg, "
-                  "finalita, persona_id, analisi, rapporto, ts || 'Z' FROM allegati WHERE id=?", (riga["id"],))
+                  "finalita, persona_id, analisi, rapporto, ts || 'Z', uso FROM allegati WHERE id=?", (riga["id"],))
     assert len(sv.elenca_allegati(pid)) == 3
     r = sv.riordina_allegati(pid)
     lista = sv.elenca_allegati(pid)

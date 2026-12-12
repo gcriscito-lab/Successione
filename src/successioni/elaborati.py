@@ -81,6 +81,11 @@ class ElaboratiMixin:
             raise DatiNonValidi("manca il codice fiscale del fornitore (intermediario o dichiarante): indicalo nel profilo",
                                 campo="opzioni.fornitore.cf")
         tipo = str(tipo_fornitore or forn.get("tipo") or "1")
+        if scopo == "completo":
+            # blocco FACOLTATIVO (Impostazioni, spento di partenza): dati senza fonte confermata. Non e' una regola fiscale.
+            senza = self.fonti_mancanti_per_il_file(pratica_id)
+            if senza:
+                raise DatiNonValidi("file non generato: " + "; ".join(x["messaggio"] for x in senza), voci=senza)
         es = esporta_xml(d["dati"], ContestoExport(
             cf_fornitore=cf, tipo_fornitore=tipo, scopo=scopo,
             allegati=self._allegati_export(pratica_id, d["dati"]),
@@ -137,6 +142,7 @@ class ElaboratiMixin:
         if not (forn.get("cf") or "").strip():
             out.append({"codice": "FORNITORE_CF", "percorso": "opzioni.fornitore.cf", "quadro": "FILE",
                         "messaggio": "manca il codice fiscale del fornitore (File e invio, passo 1)"})
+        out += self.fonti_mancanti_per_il_file(pratica_id)      # solo se il blocco e' acceso nelle Impostazioni
         ctx = self._contesto_bozza(dati)
         if ctx is None:
             return out

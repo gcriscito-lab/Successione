@@ -203,6 +203,7 @@ async function ricarica(id) {
   id = id || S.P.pratica_id;
   S.P = await api("/api/pratiche/" + id);
   S.Q = await api("/api/pratiche/" + id + "/quadri");
+  await caricaFonti(id);
   $("#titolo").textContent = S.P.titolo;
   mostraTerminePratica();
 }

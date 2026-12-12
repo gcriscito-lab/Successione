@@ -18,7 +18,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 DATI = ROOT / "build" / "gui_fix_data"
-PROVE = ["gui_flusso", "gui_regressioni", "gui_cf_tardivo", "gui_layout_20261103", "gui_aspetto", "gui_review_20261103", "gui_valore_catastale", "gui_review2", "gui_albero", "gui_miglioramenti_replica", "gui_grafica_rapida", "gui_guida", "gui_calcolatrice", "gui_review3", "gui_review4", "gui_versione_03", "gui_home", "gui_versione_04", "gui_revisione_interfaccia", "gui_quadro_ef", "gui_moduli", "gui_calendario", "gui_per_il_file", "gui_comodita", "gui_griglia_quote", "gui_quadri_ee_eh", "gui_dv_griglia_righe", "gui_elimina_claude", "gui_finestra", "gui_invio_multifile"]
+PROVE = ["gui_flusso", "gui_regressioni", "gui_cf_tardivo", "gui_layout_20261103", "gui_aspetto", "gui_review_20261103", "gui_valore_catastale", "gui_review2", "gui_albero", "gui_miglioramenti_replica", "gui_grafica_rapida", "gui_guida", "gui_calcolatrice", "gui_review3", "gui_review4", "gui_versione_03", "gui_home", "gui_versione_04", "gui_revisione_interfaccia", "gui_quadro_ef", "gui_moduli", "gui_calendario", "gui_per_il_file", "gui_comodita", "gui_griglia_quote", "gui_quadri_ee_eh", "gui_dv_griglia_righe", "gui_elimina_claude", "gui_finestra", "gui_invio_multifile", "gui_fonti"]
 
 
 def _attendi_server(url="http://127.0.0.1:8813/", secondi=60):
@@ -35,6 +35,9 @@ def _attendi_server(url="http://127.0.0.1:8813/", secondi=60):
 
 
 def main():
+    global PROVE
+    if sys.argv[1:]:                     # solo le prove indicate: python tests/e2e/esegui_tutti.py gui_fonti
+        PROVE = [n for n in sys.argv[1:] if n in PROVE] or PROVE
     npm = shutil.which("npm")
     if not npm or not shutil.which("node"):
         raise SystemExit("Node.js non trovato: installalo prima di eseguire le prove.")

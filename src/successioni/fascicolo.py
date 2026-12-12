@@ -78,6 +78,13 @@ def _documenti(sv, pid: str) -> tuple[list[tuple[str, bytes]], list[str]]:
                     assenti.append(f"Ricevuta {a.get('nome')}: non in PDF (conservata nella pratica)")
     except ErroreServizio:
         pass   # nessun invio con protocollo: nessuna ricevuta da raccogliere
+    try:
+        # prospetto «Dati e fonti»: solo se la pratica ha almeno una fonte (documento di lavoro dello studio)
+        from .prospetto_fonti import prospetto, prospetto_pdf
+        if prospetto(sv, pid)["ha_fonti"]:
+            docs.append(("Dati e fonti (documento di lavoro dello studio)", prospetto_pdf(sv, pid)))
+    except ErroreServizio as e:
+        assenti.append(f"Dati e fonti: {e.messaggio}")
     return docs, assenti
 
 

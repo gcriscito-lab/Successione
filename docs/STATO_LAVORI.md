@@ -1,5 +1,31 @@
 # Stato dei lavori (aggiornato 2026-12-11)
 
+## Fonte del dato (2026-12-12, ramo e worktree `fonte-del-dato` da `550d9d7`, NON unito, niente commit)
+- Analisi e scelte: `docs/PROPOSTE_fonte_del_dato.md`. Nessuna regola fiscale o civilistica nuova: nessun dubbio da
+  registrare in `docs/regole/`.
+- Archivio: `SCHEMA_VERSIONE = 2`; `MIGRAZIONI = {1: _passo_1_2}` (colonna `allegati.uso`, tabelle `documenti_pagine` e
+  `fonti`), copia `prima-migrazione-1-2` come le altre. `integrita.verifica_copia` controlla le tabelle nuove.
+- `fonti.py` (`FontiMixin` nel Servizio): documenti di lavoro (`uso='lavoro'`), testo per pagina (pypdf; OCR con Tesseract
+  se trovato, `documenti/testo.py`), registro fonti per `percorso` (`beni[id].campo` o `beni[id]` per la riga). Stati
+  registrati: proposta, confermata, rifiutata, superata; calcolati in lettura: `da_riconfermare` (impronta del valore
+  diversa da quella alla conferma), `riga_eliminata`. Canale MCP: solo `proposta`; conferma e rifiuto rifiutati al canale MCP.
+- MCP: lettura `documenti_lavoro`, `testo_pagina`, `fonti_pratica`; scrittura `proponi_fonti` (SOLA_LETTURA rispettata);
+  `aggiorna_pratica` accetta `fonti` per campo in un'operazione; `acquisisci_allegato(uso=)`.
+- Web: `GET|POST P/fonti`, `POST P/fonti/conferma|rifiuta`, `GET P/fonti/prospetto.pdf`, `GET P/documenti-lavoro`,
+  `GET|POST /api/allegati/{aid}/testo`, `GET /api/allegati/{aid}/pagina/{n}.png`, `POST /api/allegati/{aid}/uso`.
+  Interfaccia: `static/fonti.js` (segno accanto al campo, finestra della fonte, sezione nei Controlli, documenti di lavoro).
+- `prospetto_fonti.py`: prospetto «Dati e fonti» (PDF, carta intestata), aggiunto al fascicolo se ci sono fonti.
+- Preferenze: `fonti_bloccano` (False), `mcp_testo_documenti` (True); strumento facoltativo `SUCCESSIONI_TESSERACT`.
+- Fuori dalla dichiarazione: `quadri()` ha la chiave in piu' `fonti`; XML e impronta invariati
+  (`tests/test_fonti_invarianza.py`, tre casi sintetici, XML identico byte per byte e valido sull'XSD).
+- Test adattati perche' lo schema corrente non e' piu' 1: `test_migrazioni.py` (simula V -> V+1), `test_review2_archivio.py`,
+  `test_review3_archivio.py`, `test_allegati_eg.py` (colonna `uso`), `test_preferenze.py`.
+- **Da collaudare**: OCR con Tesseract vero (non installato: provato solo con un doppio); visore PDF alla pagina nella
+  finestra WebView2 del programma installato (provato in Chromium); controllo ufficiale locale non rieseguito perche' il file
+  non cambia.
+- Limiti: una fonte indica documento, pagina ed estratto, non il punto esatto sulla pagina; l'estratto e' evidenziato nel
+  testo della pagina, non sull'immagine; visure catastali escluse (hanno gia' la loro provenienza).
+
 ## Versione 0.5.0 (2026-12-11, ramo `rilascio-0.5.0`, etichetta `v0.5.0`)
 - Contiene tutto il lavoro da 0.4.0 a `dd6b244`: revisione grafica e stile «moderno», visura PDF, carta intestata e fascicolo
   nuovo, rubrica, griglia delle quote e agevolazioni guidate, quadri EE/EH come nel modello, revisione di usabilita' del 14/11,

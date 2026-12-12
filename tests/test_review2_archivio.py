@@ -16,7 +16,7 @@ import pytest
 from mcp.client import Client
 
 from successioni import impostazioni
-from successioni.archivio import Archivio
+from successioni.archivio import SCHEMA_VERSIONE as AR_SCHEMA, Archivio
 from successioni.errori import ChiaveRiutilizzata, DatiNonValidi, NonTrovato, RipristinoNonAmmesso
 from successioni.mcp_server import costruisci
 from successioni.servizio import Servizio
@@ -192,7 +192,7 @@ def test_creazione_concorrente_archivio(tmp_path):
         [t.join() for t in th]
         assert errori == []
         with sqlite3.connect(base / "archivio.sqlite3") as c:
-            assert c.execute("PRAGMA user_version").fetchone()[0] == 1
+            assert c.execute("PRAGMA user_version").fetchone()[0] == AR_SCHEMA
 
 
 def test_schema_parziale_senza_versione_completato(tmp_path):

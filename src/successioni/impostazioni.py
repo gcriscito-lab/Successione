@@ -37,6 +37,9 @@ VOCI: tuple[tuple[str, str, str, str], ...] = (
     ("SUCCESSIONI_VERAPDF", "veraPDF", "file", "Verifica indipendente della conformita' PDF/A."),
     ("SUCCESSIONI_QPDF", "qpdf", "file", "Controlli strutturali e suddivisione dei PDF."),
     ("SUCCESSIONI_ICC", "Profilo colore sRGB (.icc)", "file", "Di solito rilevato da Ghostscript; serve alla conversione PDF/A."),
+    ("SUCCESSIONI_TESSERACT", "Tesseract (lettura del testo delle scansioni)", "file",
+     "Facoltativo: legge il testo di scansioni e foto dei documenti (OCR), in locale, con la lingua italiana. Senza, i documenti "
+     "restano consultabili e citabili come fonte indicando la pagina a mano."),
     ("SUCCESSIONI_DESKTOP_TELEMATICO", "Cartella di Desktop Telematico", "cartella",
      "Serve per dare istruzioni di invio con i percorsi giusti (Autentica e Invio si fanno nello strumento ufficiale). Se vuota, il programma "
      "la cerca nelle posizioni consuete (es. C:\\DesktopTelematico\\DesktopTelematico)."),
@@ -49,7 +52,7 @@ VOCI: tuple[tuple[str, str, str, str], ...] = (
 )
 CHIAVI = {v[0]: v for v in VOCI}
 _ESEMPIO = {"SUCCESSIONI_JAVA": "java.exe", "SUCCESSIONI_GS": "gswin64c.exe", "SUCCESSIONI_VERAPDF": "verapdf.bat",
-            "SUCCESSIONI_QPDF": "qpdf.exe", "SUCCESSIONI_ICC": "srgb.icc"}
+            "SUCCESSIONI_QPDF": "qpdf.exe", "SUCCESSIONI_ICC": "srgb.icc", "SUCCESSIONI_TESSERACT": "tesseract.exe"}
 MINIMO_TIMEOUT, MASSIMO_TIMEOUT = 10, 7200
 INTERFACCIA_DEFAULT = {"tema": "sistema", "stile": "moderno", "font": "sistema", "dimensione": 16,
                        "interlinea": "normale", "larghezza_pannello": 360, "larghezza_nav": 240,
@@ -110,6 +113,7 @@ NOMI_AMMESSI = {
     "SUCCESSIONI_VERAPDF": re.compile(r"verapdf(\.(bat|cmd|exe|sh))?", re.I),
     "SUCCESSIONI_QPDF": re.compile(r"qpdf(\.exe)?", re.I),
     "SUCCESSIONI_ICC": re.compile(r".+\.(icc|icm)", re.I),
+    "SUCCESSIONI_TESSERACT": re.compile(r"tesseract(\.exe)?", re.I),
 }
 
 
@@ -183,6 +187,10 @@ def _dettaglio(chiave: str, valore: str | None) -> tuple[bool, str]:
                 else f"mancano {len(mancanti)} di {len(richiesti)} JAR: " + ", ".join(mancanti[:4]) + (" ..." if len(mancanti) > 4 else ""))
     if chiave == "SUCCESSIONI_CONTROLLI_TIMEOUT":
         return True, f"{valore or 600} secondi"
+    if chiave == "SUCCESSIONI_TESSERACT":
+        from .documenti import testo
+        st = testo.stato_ocr()
+        return st["disponibile"], st["dettaglio"]
     trovato = {"SUCCESSIONI_GS": pdfa.trova_gs, "SUCCESSIONI_VERAPDF": pdfa.trova_verapdf,
                "SUCCESSIONI_QPDF": dimensioni.trova_qpdf, "SUCCESSIONI_ICC": pdfa._icc}.get(chiave)
     if trovato is not None:
@@ -202,7 +210,10 @@ def _dettaglio(chiave: str, valore: str | None) -> tuple[bool, str]:
 #   visura_blocca       bool    se vero, una visura vecchia o senza data blocca la finalizzazione invece di essere solo un avviso
 #   mcp_sola_lettura    bool    Claude (MCP) puo' leggere ma non modificare pratiche, file e archivio
 PREFERENZE_DEFAULT = {"pulizia_automatica": True, "pulizia_ore": 24, "avviso_visura_giorni": 90, "visura_blocca": False,
-                      "mcp_sola_lettura": True}   # 11/12/2026: Claude parte in sola lettura (revisione «mercato»)
+                      "mcp_sola_lettura": True,   # 11/12/2026: Claude parte in sola lettura (revisione «mercato»)
+                      # fonte del dato: fonti_bloccano = i dati senza fonte confermata impediscono di generare il file completo
+                      # (spento di partenza); mcp_testo_documenti = Claude puo' leggere il testo dei documenti della pratica
+                      "fonti_bloccano": False, "mcp_testo_documenti": True}
 INTERVALLI_PREFERENZE = {"pulizia_ore": (1, 720), "avviso_visura_giorni": (30, 365)}
 
 

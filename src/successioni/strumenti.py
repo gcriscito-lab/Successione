@@ -239,7 +239,8 @@ def diagnosi(archivio=None) -> dict:
     for v in s["voci"]:
         if v["chiave"] in ("SUCCESSIONI_DATA", ENV_DESKTOP_TELEMATICO, ENV_MULTIFILE):
             continue
-        facoltativo = v["chiave"] in ("SUCCESSIONI_QPDF", "SUCCESSIONI_ICC", "SUCCESSIONI_FONTI", "SUCCESSIONI_BACKUP", "SUCCESSIONI_CONTROLLI_TIMEOUT")
+        facoltativo = v["chiave"] in ("SUCCESSIONI_QPDF", "SUCCESSIONI_ICC", "SUCCESSIONI_FONTI", "SUCCESSIONI_BACKUP", "SUCCESSIONI_CONTROLLI_TIMEOUT",
+                                        "SUCCESSIONI_TESSERACT")
         stato = "ok" if v["a_posto"] else ("info" if facoltativo else "errore")
         voci.append(_voce(v["etichetta"], stato, v["dettaglio"], None if v["a_posto"] else v["nota"]))
     # versione del componente di controllo

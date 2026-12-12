@@ -29,6 +29,13 @@ ministeriali: la mappatura id→modulo/rigo è prodotta dal modulo telematico e 
   `verifica_fornitura(manifest, limite_compresso) -> list[Errore]`.
 - Nessun esito `conforme` senza validatore indipendente (veraPDF); l'esito corretto altrimenti è `non_verificato`.
 
+## Fonte del dato (`fonti.py`, `documenti/testo.py`, `prospetto_fonti.py`) — 12/12/2026
+- Registro fuori dalla dichiarazione: tabelle `fonti` e `documenti_pagine`, colonna `allegati.uso` ('eg' | 'lavoro'). Nulla
+  di questo entra in `dati`, nell'impronta dichiarativa o nell'XML.
+- Indirizzo del dato: `percorso` = `coll[id].campo`, `coll[id]` (riga intera) o `opzioni.<chiave>`.
+- Canale `mcp`: crea solo fonti `proposta`; conferma e rifiuto sono riservati al canale `gui`.
+- Un allegato con `uso='lavoro'` non puo' essere citato in `documenti_ref` (errore `ALLEGATO_DI_LAVORO`).
+
 ## Area 3 — `successioni.collegamenti` (controllo ufficiale, catasto, invio)
 - Ogni adattatore: classe con metodi che restituiscono `RisultatoAdattatore(esito, dettaglio, artefatti, azione_richiesta)`
   con `esito` ∈ {passato, fallito, da_collaudare, simulazione}. Interfacce (Protocol): `ControlloUfficiale.esegui(xml_path)`,

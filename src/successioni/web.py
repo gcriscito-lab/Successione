@@ -366,7 +366,7 @@ def crea_app(servizio: Servizio | None = None, token: str | None = None, porta: 
                 if p.stat().st_size == 0:
                     raise RichiestaRifiutata(400, "FILE_VUOTO", f"il file «{nome}» e' vuoto")
                 return sv.acquisisci_file(request.path_params["pid"], p, tipo_eg=form.get("tipo_eg") or None,
-                                          finalita=form.get("finalita") or None, nome=nome)
+                                          finalita=form.get("finalita") or None, nome=nome, uso=form.get("uso") or "eg")
         finally:
             await form.close()
 
@@ -557,6 +557,57 @@ def crea_app(servizio: Servizio | None = None, token: str | None = None, porta: 
         nome = "".join(ch if ch.isascii() and (ch.isalnum() or ch in "._-") else "_" for ch in (r.get("nome") or "")) or "allegato"
         return Response(dati, media_type=tipo, headers={"Content-Disposition": f'inline; filename="{nome}"',
                                                         "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
+
+    # ---------------------------------------------------------------- fonte del dato (fonti.py)
+    @api
+    async def documenti_lavoro_api(request):
+        return sv.documenti_lavoro(request.path_params["pid"])
+
+    @api
+    async def fonti_api(request):
+        pid = request.path_params["pid"]
+        if request.method == "GET":
+            q = request.query_params
+            return sv.fonti_pratica(pid, q.get("stato") or None, q.get("quadro") or None)
+        b = await request.json()
+        return sv.proponi_fonti(pid, b["fonti"], chiave=b.get("chiave"), autore="utente", canale="gui")
+
+    @api
+    async def fonti_conferma_api(request):
+        b = await request.json()
+        if b.get("quadro"):
+            return sv.conferma_fonti_quadro(request.path_params["pid"], b["quadro"])
+        return sv.conferma_fonti(request.path_params["pid"], b["fonti"])
+
+    @api
+    async def fonti_rifiuta_api(request):
+        b = await request.json()
+        return sv.rifiuta_fonti(request.path_params["pid"], b["fonti"])
+
+    @api
+    async def fonti_prospetto_api(request):
+        from .prospetto_fonti import prospetto_pdf
+        pdf = prospetto_pdf(sv, request.path_params["pid"])
+        return Response(pdf, media_type="application/pdf", headers={
+            "Content-Disposition": 'inline; filename="dati_e_fonti.pdf"', "Cache-Control": "no-store"})
+
+    @api
+    async def allegato_testo_api(request):
+        aid = request.path_params["aid"]
+        if request.method == "POST":                 # lettura con l'OCR delle pagine senza testo (solo dall'interfaccia)
+            return sv.leggi_testo_ocr(aid)
+        q = request.query_params.get("pagina")
+        return sv.testo_pagina(aid, int(q)) if q else sv.testo_documento(aid)
+
+    @api
+    async def allegato_pagina_png_api(request):
+        png = sv.immagine_pagina(request.path_params["aid"], int(request.path_params["n"]))
+        return Response(png, media_type="image/png", headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
+
+    @api
+    async def allegato_uso_api(request):
+        b = await request.json()
+        return sv.imposta_uso_allegato(request.path_params["aid"], b["uso"])
 
     @api
     async def riordina_allegati_api(request):
@@ -800,6 +851,12 @@ def crea_app(servizio: Servizio | None = None, token: str | None = None, porta: 
         Route(P + "/allegati/riordina", riordina_allegati_api, methods=["POST"]),
         Route(P + "/albero-genealogico", albero_stato), Route(P + "/albero-genealogico", albero_genera, methods=["POST"]),
         Route("/api/allegati/{aid}/file", file_allegato_api),
+        Route(P + "/documenti-lavoro", documenti_lavoro_api), Route(P + "/fonti", fonti_api, methods=["GET", "POST"]),
+        Route(P + "/fonti/conferma", fonti_conferma_api, methods=["POST"]), Route(P + "/fonti/rifiuta", fonti_rifiuta_api, methods=["POST"]),
+        Route(P + "/fonti/prospetto.pdf", fonti_prospetto_api),
+        Route("/api/allegati/{aid}/testo", allegato_testo_api, methods=["GET", "POST"]),
+        Route("/api/allegati/{aid}/pagina/{n}.png", allegato_pagina_png_api),
+        Route("/api/allegati/{aid}/uso", allegato_uso_api, methods=["POST"]),
         Route(P + "/anteprima-quadri", anteprima_quadri_api),
         Route(P + "/valori-catastali", valori_catastali_api),
         Route("/api/allegati/{aid}/suddividi", suddividi, methods=["POST"]),
