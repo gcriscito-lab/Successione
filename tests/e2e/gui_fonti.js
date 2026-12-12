@@ -1,5 +1,5 @@
 "use strict";
-// Fonte del dato (12/12/2026), dati SINTETICI: segno accanto al campo, finestra con il documento alla pagina e l'estratto
+// Fonte del dato (12/12/2026), dati SINTETICI: riga «Fonti» in fondo alla scheda (nessun segno sui campi), finestra con il documento alla pagina e l'estratto
 // evidenziato, «Collega e conferma», «da riconfermare» dopo una modifica del valore, voci nei Controlli con «Vai al dato»,
 // conferma di gruppo per quadro, documenti di lavoro nella pagina dei documenti, stampa «Dati e fonti».
 // La proposta fatta da Claude (stato «proposta») non passa dall'interfaccia: e' provata in tests/test_mcp_fonti.py.
@@ -51,12 +51,17 @@ async function run(page, url = "http://127.0.0.1:8813/?t=t0k") {
   const quadro = await page.evaluate(p => { const r = (S.Q.fonti.senza_fonte || []).find(x => x.campi.some(c => c.percorso === p)); return r && r.quadro; }, percorso);
   assert.ok(quadro, "il valore del bene e' fra i dati senza fonte");
 
-  // segno «senza fonte» accanto al campo
+  // scheda della riga: nessun segno sui campi, una sola riga «Fonti» in fondo (chiusa); aperta, elenca i dati con lo stato
   await page.evaluate(v => vaiA(v), { quadro, percorso });
-  const segno = page.locator('.segno-fonte[data-fonte="' + percorso + '"]');
-  await segno.waitFor();
-  assert.equal(await segno.getAttribute("data-stato"), "senza_fonte");
-  assert.match(await segno.getAttribute("aria-label"), /Senza fonte/);
+  const voce = page.locator('#fontiRiga li[data-fonte="' + percorso + '"]');
+  await voce.waitFor({ state: "attached" });
+  assert.equal(await page.locator(".segno-fonte, .con-fonte").count(), 0, "nessun segno accanto ai campi");
+  assert.equal(await page.evaluate(() => $("#fontiRiga").open), false, "la riga «Fonti» parte chiusa");
+  assert.match(await page.textContent("#fontiRiga > summary"), /^Fonti · 0 su \d+ dati? con fonte$/);
+  assert.equal(await voce.getAttribute("data-stato"), "senza_fonte");
+  await page.click("#fontiRiga > summary");
+  assert.match(await voce.textContent(), /Senza fonte/);
+  const segno = voce.locator("button");
 
   // finestra della fonte: carico un documento di lavoro, vedo la pagina, collego e confermo
   await segno.click(); await page.waitForSelector("#dFonte[open] #fonteFile");
@@ -71,7 +76,8 @@ async function run(page, url = "http://127.0.0.1:8813/?t=t0k") {
   await page.waitForSelector('#dFonte .fonte-scheda[data-stato="confermata"]');
   assert.match(await page.textContent("#dFonte .fonte-scheda"), /lettera_banca\.pdf.*pag\. 2/);
   await page.click("#dFonte .anteprima-barra .pil"); await page.waitForSelector("#dFonte", { state: "detached" });
-  await page.waitForFunction(p => { const s = document.querySelector('.segno-fonte[data-fonte="' + p + '"]'); return s && s.dataset.stato === "confermata"; }, percorso);
+  await page.waitForFunction(p => { const s = document.querySelector('#fontiRiga li[data-fonte="' + p + '"]'); return s && s.dataset.stato === "confermata"; }, percorso);
+  assert.match(await page.textContent("#fontiRiga > summary"), /^Fonti · 1 su \d+ dati? con fonte$/);
 
   // il valore cambia dopo la conferma: il segno diventa «da riconfermare» e i Controlli lo elencano con «Vai al dato»
   const campo = page.locator('[data-path="' + percorso + '"]');
@@ -80,7 +86,9 @@ async function run(page, url = "http://127.0.0.1:8813/?t=t0k") {
   await page.keyboard.press("Control+s"); await salvato;
   await page.waitForFunction(p => S.F && S.F.campi[p] && S.F.campi[p].stato === "da_riconfermare", percorso);
   await page.evaluate(v => vaiA(v), { quadro, percorso });
-  assert.equal(await page.locator('.segno-fonte[data-fonte="' + percorso + '"]').getAttribute("data-stato"), "da_riconfermare");
+  assert.equal(await page.locator('#fontiRiga li[data-fonte="' + percorso + '"]').getAttribute("data-stato"), "da_riconfermare");
+  assert.match(await page.textContent("#fontiRiga > summary"), /1 da confermare/);
+  assert.equal(await page.evaluate(() => $("#fontiRiga").open), true, "con una fonte da confermare la riga «Fonti» si apre da sola");
   await page.click("#bControlla"); await page.waitForSelector("#fontiControlli[open]");
   const ctl = await page.textContent("#fontiControlli");
   assert.match(ctl, /Fonti da confermare \(1\)/); assert.match(ctl, /Dati senza fonte \(\d+\)/); assert.match(ctl, /valore cambiato dopo la conferma/);
@@ -96,12 +104,17 @@ async function run(page, url = "http://127.0.0.1:8813/?t=t0k") {
   await page.click("#bControlla"); await page.waitForSelector("#fontiControlli");
   await page.evaluate(() => { S.fontiAperte = true; render(); });
   await page.locator("#fontiControlli h4", { hasText: "Dati senza fonte" }).waitFor();
-  await page.locator("#fontiControlli h4:has-text('Dati senza fonte') + ul .lk").first().click();
-  await page.waitForSelector(".segno-fonte");
+  // ogni dato senza fonte e' un collegamento che apre la finestra della fonte (serve per i dati generali, che non hanno scheda di riga)
+  await page.locator("#fontiControlli [data-collega]").first().click();
+  await page.waitForSelector("#dFonte[open] #fonteCollega"); await page.click("#dFonte .anteprima-barra .pil");
+  await page.waitForSelector("#dFonte", { state: "detached" });
+  await page.locator("#fontiControlli h4:has-text('Dati senza fonte') + ul > li > .lk", { hasText: "Vai al dato" }).first().click();
+  await page.waitForTimeout(400);
 
   // «Togli»: la fonte esce dal conto e il dato torna senza fonte
   await page.evaluate(v => vaiA(v), { quadro, percorso });
-  await page.locator('.segno-fonte[data-fonte="' + percorso + '"]').click(); await page.waitForSelector("#dFonte[open] .fonte-scheda");
+  await page.evaluate(() => { $("#fontiRiga").open = true; });
+  await page.locator('#fontiRiga li[data-fonte="' + percorso + '"] button').click(); await page.waitForSelector("#dFonte[open] .fonte-scheda");
   await page.locator("#dFonte .fonte-scheda button", { hasText: "Togli" }).click();
   await page.waitForFunction(p => S.F && S.F.campi[p] && S.F.campi[p].stato === "senza_fonte", percorso);
   await page.waitForSelector("#dFonte .fonte-passate");

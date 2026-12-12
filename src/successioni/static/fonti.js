@@ -18,14 +18,25 @@ async function aggiornaFonti() {
   try { S.Q = await api("/api/pratiche/" + pid + "/quadri"); } catch (_) { /* resta lo stato di prima */ }
   render();
 }
-/* Segno accanto al campo: solo per i dati salvati che il registro conosce (campi valorizzati dei quadri compilati). */
-function segnoFonte(percorso) {
-  const c = percorso && S.F && S.F.campi ? S.F.campi[percorso] : null;
-  if (!c) return null;
-  const [segno, testo] = SEGNI_FONTE[c.stato] || SEGNI_FONTE.senza_fonte;
-  const titolo = testo + (c.di_riga ? " (fonte dell'intera riga)" : "") + ". Apri la fonte del dato";
-  return h("button", { type: "button", class: "segno-fonte", "data-stato": c.stato, "data-fonte": percorso, title: titolo, "aria-label": titolo,
-    onclick: ev => { ev.preventDefault(); ev.stopPropagation(); apriFonte(percorso); } }, segno);
+/* Scheda della riga: una sola riga «Fonti» in fondo, chiusa. Aperta, elenca i dati salvati della riga con lo stato della fonte e
+   «Apri». Sui campi non c'e' nessun segno (scelta del professionista, 12/12/2026: la scheda resta com'era). */
+function boxFontiRiga(q, r) {
+  const campi = S.F && S.F.campi; if (!campi || !r.e) return null;
+  const base = q.coll + "[" + r.e.id + "]", voci = Object.keys(campi).filter(p => p.startsWith(base + "."));
+  if (!voci.length) return null;
+  const conta = st => voci.filter(p => campi[p].stato === st).length;
+  const conf = conta("confermata"), daConf = conta("proposta") + conta("da_riconfermare");
+  const d = h("details", { class: "gruppo-opzionale fonti-riga", id: "fontiRiga", "data-aperta": base },
+    h("summary", {}, "Fonti · " + conf + " su " + voci.length + (voci.length === 1 ? " dato" : " dati") + " con fonte" + (daConf ? " · " + daConf + " da confermare" : "")));
+  if (daConf || S.fontiRigaAperta === base) d.open = true;
+  d.addEventListener("toggle", () => { S.fontiRigaAperta = d.open ? base : null; });
+  d.append(h("p", { class: "mut" }, "Documento e pagina da cui viene ogni dato. Registro dello studio: non entra nella dichiarazione."),
+    h("ul", { class: "fonti-riga-elenco" }, voci.map(p => { const c = campi[p];
+      return h("li", { "data-fonte": p, "data-stato": c.stato }, h("span", { class: "nome" }, lbl(q.coll, p.slice(base.length + 1))),
+        h("span", { class: "stato" + (c.stato === "confermata" ? " ok" : c.stato === "senza_fonte" ? " mut" : " am") }, (SEGNI_FONTE[c.stato] || SEGNI_FONTE.senza_fonte)[1].split(":")[0] + (c.di_riga ? " (della riga)" : "")),
+        h("button", { type: "button", class: "lk", onclick: () => apriFonte(p) }, c.stato === "senza_fonte" ? "Collega" : "Apri")); })),
+    h("button", { type: "button", class: "gh", onclick: () => apriFonte(base) }, "Fonte per tutta la riga"));
+  return d;
 }
 function datoDaPercorso(percorso) {
   const m = String(percorso).match(/^([a-z_]+)\[([^\]]+)\](?:\.([a-z0-9_]+))?$/);
@@ -183,7 +194,8 @@ function sezioneFontiControlli() {
   }
   if (senza.length) {
     sez.append(h("h4", {}, "Dati senza fonte (" + r.senza_fonte + ")"),
-      h("ul", { class: "avvisi-elenco" }, senza.map(x => h("li", {}, h("span", {}, h("span", { class: "sigla" }, x.quadro), " " + x.descrizione + ": " + x.campi.map(c => c.etichetta).join(", ")),
+      h("ul", { class: "avvisi-elenco" }, senza.map(x => h("li", {}, h("span", {}, h("span", { class: "sigla" }, x.quadro), " " + x.descrizione + ": ",
+        x.campi.flatMap((c, i) => [i ? ", " : "", h("button", { type: "button", class: "lk", title: "Collega una fonte a questo dato", "data-collega": c.percorso, onclick: () => apriFonte(c.percorso) }, c.etichetta)]).filter(Boolean)),
         h("button", { type: "button", class: "lk", onclick: () => vaiA(x) }, "Vai al dato")))));
   }
   sez.append(h("div", { class: "barra" }, h("button", { type: "button", class: "gh", onclick: () => anteprima("/api/pratiche/" + pid + "/fonti/prospetto.pdf", "Dati e fonti") }, "Stampa «Dati e fonti»")));

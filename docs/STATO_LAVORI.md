@@ -13,7 +13,9 @@
   `aggiorna_pratica` accetta `fonti` per campo in un'operazione; `acquisisci_allegato(uso=)`.
 - Web: `GET|POST P/fonti`, `POST P/fonti/conferma|rifiuta`, `GET P/fonti/prospetto.pdf`, `GET P/documenti-lavoro`,
   `GET|POST /api/allegati/{aid}/testo`, `GET /api/allegati/{aid}/pagina/{n}.png`, `POST /api/allegati/{aid}/uso`.
-  Interfaccia: `static/fonti.js` (segno accanto al campo, finestra della fonte, sezione nei Controlli, documenti di lavoro).
+  Interfaccia: `static/fonti.js` (riga «Fonti» in fondo alla scheda della riga, finestra della fonte, sezione nei Controlli,
+  documenti di lavoro). Il segno accanto a ogni campo, chiesto dal prompt, e' stato tolto il 12/12/2026 su indicazione del
+  professionista dopo averlo visto («incasinato»): resta la sola riga «Fonti».
 - `prospetto_fonti.py`: prospetto «Dati e fonti» (PDF, carta intestata), aggiunto al fascicolo se ci sono fonti.
 - Preferenze: `fonti_bloccano` (False), `mcp_testo_documenti` (True); strumento facoltativo `SUCCESSIONI_TESSERACT`.
 - Fuori dalla dichiarazione: `quadri()` ha la chiave in piu' `fonti`; XML e impronta invariati

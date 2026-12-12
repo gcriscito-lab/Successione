@@ -1,9 +1,12 @@
 Novità del programma (le più recenti in alto)
 
 12 dicembre 2026 — la fonte di ogni dato (in lavorazione, non ancora nel programma installato)
-- Accanto a ogni dato salvato c'è un piccolo segno: ○ senza fonte, ? fonte proposta da confermare, ✓ fonte confermata,
-  ! da riconfermare. Un clic apre il documento alla pagina indicata, con le parole da cui viene il dato evidenziate nel testo
-  della pagina, e i pulsanti «Conferma» e «Rifiuta» (o «Togli»).
+- In fondo alla scheda di ogni riga c'è una sola riga «Fonti», chiusa, che dice quanti dati hanno una fonte (per esempio
+  «Fonti · 3 su 8 dati con fonte»). Aperta, elenca i dati con lo stato (senza fonte, proposta da confermare, confermata, da
+  riconfermare) e «Apri» o «Collega». I campi della scheda restano com'erano, senza segni. Si apre da sola solo se c'è una
+  fonte da confermare. Per i dati generali la fonte si collega dall'elenco nei Controlli.
+- «Apri» mostra il documento alla pagina indicata, con le parole da cui viene il dato evidenziate nel testo della pagina, e i
+  pulsanti «Conferma» e «Rifiuta» (o «Togli»).
 - Documenti di lavoro: lettere delle banche, estratti conto, atti, appunti (PDF, TIFF, JPG, PNG). Restano nella pratica, non
   si allegano alla dichiarazione e non entrano nel file. Si aggiungono dalla finestra della fonte o dalla pagina dei
   documenti (quadro EG), dove hanno una sezione separata.
