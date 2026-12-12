@@ -82,8 +82,10 @@ CREATE TABLE IF NOT EXISTS job(
 """
 
 #: Tabelle aggiunte nella versione 0.6 (11/12/2026) SENZA cambiare SCHEMA_VERSIONE: non toccano il formato dei dati esistenti,
-#: un programma 0.5 le ignora (si puo' tornare indietro senza ripristinare copie) e la cancellazione di una pratica le svuota da
-#: sola (ON DELETE CASCADE, anche con il codice di eliminazione della 0.5). Si creano all'apertura se mancano.
+#: da sole non impedirebbero a un programma 0.5 di aprire l'archivio e la cancellazione di una pratica le svuota da sola (ON
+#: DELETE CASCADE). Si creano all'apertura se mancano. ATTENZIONE (12/12/2026): la stessa versione porta lo schema a 2 con la
+#: fonte del dato (``_passo_1_2``), e un programma 0.5 rifiuta un archivio con schema 2: per tornare alla 0.5 si ripristina la
+#: copia di sicurezza ``prima-migrazione-1-2``.
 #: - ``pratiche_archiviate``: pratiche messe da parte dal professionista (pagina iniziale); non e' un dato della dichiarazione:
 #:   archiviare non crea revisioni e non rende superati file, controlli o invii.
 #: - ``stato_pratiche``: stato della pagina iniziale gia' calcolato (``cruscotto``), con la chiave di cio' da cui dipende;

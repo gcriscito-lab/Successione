@@ -26,7 +26,9 @@ Novità del programma (le più recenti in alto)
   con il programma vero.
 - Niente estrazione automatica dei dati dai documenti. Il file telematico e le imposte non cambiano: le fonti sono un
   registro dello studio, fuori dalla dichiarazione (provato: stesso file, byte per byte, con e senza fonti).
-- Archivio: alla prima apertura il programma fa una copia di sicurezza e aggiunge le tabelle nuove. Duplicando una pratica
+- Archivio: alla prima apertura il programma fa una copia di sicurezza e aggiunge le tabelle nuove. Da quel momento la
+  versione 0.5 non apre più l'archivio: per tornare alla 0.5 si ripristina la copia di sicurezza fatta prima
+  dell'aggiornamento (le modifiche successive si perdono). Duplicando una pratica
   o facendone la copia anonima, documenti di lavoro e fonti non vengono copiati.
 
 11 dicembre 2026 — avvisi «Da sistemare» più leggibili
