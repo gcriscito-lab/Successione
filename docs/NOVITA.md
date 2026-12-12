@@ -1,5 +1,18 @@
 Novità del programma (le più recenti in alto)
 
+11 dicembre 2026 — invio all'Agenzia dal programma con Entratel-Multifile
+- Nella scheda «File e invio», con la copia confermata, il pulsante «Invia all'Agenzia con Entratel-Multifile…» autentica
+  e invia la dichiarazione con Entratel-Multifile installato sul PC. Prima chiede conferma; la password dell'ambiente di
+  sicurezza si scrive nella finestra di Multifile. Utente, password e PIN Entratel restano in Multifile: il programma
+  non li legge.
+- Il protocollo assegnato compare nella scheda. Se l'esito non è certo il programma non reinvia: «Rileggi gli esiti di
+  Multifile» lo cerca di nuovo nei file di esito.
+- Se nelle cartelle di Multifile ci sono altri file da autenticare o da inviare, il pulsante non compare e la nota dice
+  quali: andrebbero all'Agenzia insieme alla dichiarazione.
+- Serve Entratel-Multifile installato e configurato (ambiente di sicurezza, utente, password e PIN nel suo pannello
+  «Invio»). Senza, resta l'invio con Desktop Telematico come prima.
+- Non ancora provato con l'Agenzia: il primo invio vero va fatto su una pratica reale controllata.
+
 11 dicembre 2026 — pratiche reali senza la finestra nera
 - «Avvia-pratica-reale.cmd» apre Successioni nella sua finestra senza lasciare aperta la console nera: compare un istante e
   si chiude da sola, come con il collegamento del programma installato. Chiudere la finestra del programma lo termina.

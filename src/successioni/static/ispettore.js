@@ -511,7 +511,8 @@ function descriviImporti(m) {
 /* Invio: copia congelata -> conferma -> trasmissione. La modalita' «prova» usa un servizio FITTIZIO locale: non invia nulla all'Agenzia. */
 async function renderInvio(ins, ex, ct) {
   const pid = S.P.pratica_id; const base = "/api/pratiche/" + pid + "/invio";
-  ins.append(h("div", { class: "nota stretta" }, "PROVA SIMULATA: il programma non trasmette nulla all'Agenzia delle Entrate. L'invio reale si esegue con gli strumenti ufficiali (modalità manuale) e si registra qui."));
+  // 11/12/2026: con Entratel-Multifile il programma invia davvero; la prova simulata e Desktop Telematico restano
+  ins.append(h("div", { class: "nota stretta" }, "Invio all'Agenzia: con Entratel-Multifile installato e configurato il programma autentica e invia la copia confermata con le tue credenziali Entratel, che restano in Multifile. In alternativa invii con Desktop Telematico e registri qui l'esito. «Invia in PROVA (simulata)» non trasmette nulla."));
   let copie = [], sti = {};
   try { sti = await api(base); copie = sti.copie || []; } catch (e) { ins.append(h("p", { class: "err" }, e.message)); return; }
   // invio in corso / da riconciliare o gia' trasmesso: nessuna nuova copia finche' l'esito non e' registrato (review 3)
@@ -538,7 +539,7 @@ async function renderInvio(ins, ex, ct) {
   ins.append(h("p", { class: "mut" }, "Fornitore: " + descriviFornitore(d.profilo) + " · Importi: " + descriviImporti(d.importi)));
   const tentativo = (c.tentativi || []).find(t => t.dettaglio.job_id === d.tentativo_corrente);
   if (tentativo) {
-    ins.append(riga_stato("Tentativo", tentativo.dettaglio.stato, tentativo.dettaglio.modalita + (tentativo.dettaglio.protocollo ? " · " + tentativo.dettaglio.protocollo : "")));
+    ins.append(riga_stato("Tentativo", tentativo.dettaglio.stato, (tentativo.dettaglio.via === "multifile" ? "Entratel-Multifile" : tentativo.dettaglio.modalita) + (tentativo.dettaglio.protocollo ? " · " + tentativo.dettaglio.protocollo : "")));
     if (tentativo.azione_richiesta) ins.append(h("div", { class: "nota pre" }, tentativo.azione_richiesta));
   }
   ins.append(riga_stato("Copia", c.stato, (d.manifest || []).map(m => m.nome + " · " + m.sha256.slice(0, 12)).join(", ")));
@@ -550,6 +551,26 @@ async function renderInvio(ins, ex, ct) {
     ins.append(h("label", { class: "chk", for: "inv_ok" }, sp, h("span", {}, "Ho verificato il file (impronta " + (d.impronta_conferma || "").slice(0, 12) + "…), il fornitore e il controllo ufficiale")), h("div", { class: "az" }, bt));
   }
   if (c.stato === "confermata") {
+    // 11/12/2026 (richiesta dell'utente): invio vero all'Agenzia con Entratel-Multifile installato sul PC, con utente,
+    // password e PIN impostati in Multifile (il programma non li vede). Si chiede conferma con il cursore su «Annulla».
+    const mf = sti.multifile || {};
+    const tel = (d.manifest || []).find(m => m.ruolo === "telematico") || {};
+    const inviaMf = occupato("trasmetti", async () => {
+      const ok = await conferma("Il programma invia questa dichiarazione all'Agenzia delle Entrate con Entratel-Multifile, a nome dell'utente Entratel impostato in Multifile.\n\nFile: " + (tel.nome || "copia congelata") + " (impronta " + String(tel.sha256 || "").slice(0, 12) + "…)\n\nSi aprono le finestre di Multifile: se chiede la password dell'ambiente di sicurezza, scrivila lì. L'invio non si può annullare.",
+        { titolo: "Invio all'Agenzia delle Entrate", si: "Invia all'Agenzia", pericolo: true });
+      if (!ok) return;
+      msg("Invio in corso con Entratel-Multifile: segui le sue finestre e non chiudere il programma…");
+      try {
+        const r = await post("/api/invio/" + c.job_id + "/trasmetti", { chiave_richiesta: "t-" + crypto.randomUUID(), modalita: "multifile" });
+        msg(r.avvertenza || ("Esito: " + String(r.stato).replaceAll("_", " ")), r.stato === "trasmesso" ? "o" : "e");
+      } catch (e) { msg(e.message, "e"); }
+      ricarica();
+    });
+    if (mf.disponibile) ins.append(h("div", { class: "az" }, h("button", { class: "pil", id: "invia_multifile", disabled: OCCUPATI.has("trasmetti"),
+      title: "Autentica e invia questa copia con Entratel-Multifile (" + (mf.cartella || "") + ")", onclick: inviaMf }, "Invia all'Agenzia con Entratel-Multifile…")));
+    else ins.append(h("div", { class: "nota stretta", id: "multifile_non_pronto" }, mf.cartella
+      ? "Invio con Entratel-Multifile non possibile ora: " + (mf.motivo || "") + "."
+      : "Per inviare dal programma serve Entratel-Multifile, installato e configurato con il tuo ambiente di sicurezza e con utente, password e PIN Entratel nel suo pannello «Invio». Poi indica la sua cartella in Impostazioni → Strumenti e percorsi."));
     ins.append(h("div", { class: "az" },
       h("button", { class: "pil", disabled: OCCUPATI.has("trasmetti"), onclick: chiama("trasmetti", "/api/invio/" + c.job_id + "/trasmetti", { chiave_richiesta: "t-" + crypto.randomUUID(), modalita: "simulata" }, r => (r.avvertenza || "") + " Esito: " + String(r.stato).replaceAll("_", " ")) }, "Invia in PROVA (simulata)"),
       // 11/12/2026: il pulsante non mostra soltanto le istruzioni, registra il tentativo d'invio reale (stato «attesa invio
@@ -564,6 +585,9 @@ async function renderInvio(ins, ex, ct) {
     if (tentativo.dettaglio.modalita === "simulata")
       ins.append(h("button", { onclick: chiama("riconcilia", url, {}, r => "Riconciliazione: " + r.stato) }, "Riconcilia (prova)"));
     else {
+      // invio con Multifile: prima si rileggono i suoi file di esito (abbinati per nome del file e data, mai per ordine)
+      if (tentativo.dettaglio.via === "multifile") ins.append(h("div", { class: "az" }, h("button", { class: "pil", id: "rileggi_multifile", disabled: OCCUPATI.has("riconcilia"),
+        onclick: chiama("riconcilia", url, {}, r => "Esito riletto da Multifile: " + String(r.stato).replaceAll("_", " ") + (r.dettaglio && r.dettaglio.protocollo ? " · protocollo " + r.dettaglio.protocollo : "")) }, "Rileggi gli esiti di Multifile")));
       const protocollo = h("input", { "aria-label": "Protocollo dell'invio", placeholder: "Protocollo assegnato" });
       const fonte = h("input", { "aria-label": "Evidenza verificata", placeholder: "Dove hai verificato l'esito" });
       const registra = nonInviato => {

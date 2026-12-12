@@ -17,7 +17,8 @@ l'interoperabilita' con l'Agenzia). Codice: `src/successioni/collegamenti/`; tes
 | Passaggio manuale tracciato del controllo | **da_collaudare** | implementato e provato con file reali registrati; chiusura dal livello di servizio (`registra_diagnostico_controllo`); abbinamento con un `.dgn` reale di Desktop Telematico da provare |
 | Risultanze catastali via Entratel (A13) | **da_collaudare** | nessuna interfaccia o formato documentato trovato; nessun endpoint inventato (§2) |
 | Macchina a stati catasto, ripresa, duplicati, importazione selettiva (A14, A15) | **simulazione** | `tests/test_collegamenti_catasto.py` su fixture sintetiche |
-| Trasmissione SUC13 (Desktop Telematico / Entratel-Multifile) | **da_collaudare** | il programma non trasmette: trasporto "manuale tracciato" + riconciliazione (§3) |
+| Trasmissione SUC13 con Desktop Telematico | **da_collaudare** | il programma non trasmette: trasporto "manuale tracciato" + riconciliazione (§3) |
+| Trasmissione SUC13 dal programma con Entratel-Multifile (11/12/2026) | **simulazione** / **da_collaudare** | `tests/test_invio_multifile_20261211.py` e `tests/e2e/gui_invio_multifile.js` con un Multifile FINTO; mai provato con Multifile 1.7.6 ne' con l'Agenzia (§3) |
 | Copia congelata, conferma, invalidazione (A16, A17) | **simulazione** | `tests/test_collegamenti_invio.py` |
 | Prova simulata separata dalla copia reale | **simulazione** | `tests/test_review2_collegamenti.py`: la prova non consuma la copia confermata |
 | Nessuna nuova copia con un invio aperto o trasmesso; tentativo aperto sempre visibile | **simulazione** | `tests/test_review3_collegamenti.py` (§3) |
@@ -181,6 +182,40 @@ file congelato.
 stato della pratica (`stato_elaborati`: campo `prova_simulata`) la tengono separata. Fra le prove
 valgono le stesse regole di non duplicazione. Gli archivi precedenti con una copia reale gia' «trasmessa» da una prova
 (protocollo `SIM...`) vengono riparati alla prima lettura: la copia torna `confermata`, il tentativo diventa una prova.
+
+**Invio dal programma con Entratel-Multifile (11/12/2026).** Richiesta dell'utente: «io voglio che l'utente con le sue
+credenziali entratel possa inviare dichiarazione di successione direttamente dal programma». Trasporto
+`collegamenti/multifile.py` (`TrasportoMultifile`, modalita' `multifile`, solo dall'interfaccia: pulsante «Invia all'Agenzia
+con Entratel-Multifile…» con domanda di conferma). Passi:
+1. prima di registrare il tentativo: Multifile trovato (`strumenti.multifile()`), `prog/runAutentica` e `prog/runInvio`
+   presenti, cartelle `Entratel_MF_cartelle/file_da_autenticare|file_da_inviare|file_esiti|file_inviati` presenti e
+   **vuote** (Multifile elabora tutti i file della cartella: un altro file partirebbe insieme alla dichiarazione), e il
+   file controllato `.dcm` prodotto dal controllo ufficiale associato alla copia sullo stesso XML;
+2. il `.dcm` va in `file_da_autenticare` con nome `<ctl_job>.dcm` (riconosciuto dall'abbinamento del `.esi`);
+   `runAutentica` in una console visibile, dove Multifile chiede la password dell'ambiente di sicurezza (p. 18);
+3. si legge la riga AUTENTICA del `.esi` (pp. 38, 58-60). Con `resultCode` diverso da `00` o senza `.ccf` l'invio NON
+   parte e i file del programma si tolgono; dopo 3 secondi si ricontrollano le cartelle: `non_trasmesso` (la copia torna
+   confermata) SOLO se sono tornate vuote e il nostro `.ccf` non e' fra gli inviati, altrimenti `esito_incerto`. Senza
+   riga AUTENTICA (Multifile puo' essere ancora al lavoro), con un altro file comparso nelle cartelle o con il comando
+   scaduto e non chiudibile: `esito_incerto`, mai «non trasmesso»;
+4. `runInvio` (utente, password e PIN sono nella configurazione di Multifile, pannello «Invio»); la riga INVIO del
+   `.esi` si abbina con le regole sopra: `00` con protocollo -> `trasmesso`; altrimenti `esito_incerto` (anche
+   `resultCode` negativo: non si deduce che il file non sia partito) e nessun reinvio; «Rileggi gli esiti di Multifile»
+   rilegge i `.esi`. Se `runInvio` e' terminato senza esito abbinabile il `.ccf` rimasto si toglie, perche' un invio
+   successivo di altre dichiarazioni non lo trasmetta.
+Un invio alla volta: blocco nel processo e file `successioni_invio_in_corso.lock` in `Entratel_MF_cartelle`
+(vale anche per un secondo programma aperto; un blocco piu' vecchio di 45 minuti e' di un programma chiuso a meta'). Per
+un invio fatto dal programma con Multifile la riconciliazione accetta SOLO righe con il nome `<ctl_job>` (i nomi generici
+`copia_congelata`/`successione_revN` sono comuni a tutte le pratiche e «Rileggi» legge tutti i `.esi` della cartella); se
+piu' righe INVIO diverse sono riferibili allo stesso tentativo non si sceglie: resta incerto con i candidati. Su Windows
+il comando si lancia come `cmd.exe /s /c ""<percorso>""` (percorsi con spazi e parentesi, es. `Program Files (x86)`).
+Revisione indipendente del 12/12/2026: corretti abbinamento con nomi generici, «non trasmesso» con file rimasti, invii
+paralleli e percorsi con parentesi. Il programma non legge ne' copia i `.cfg` di Multifile (prova: `test_non_legge_i_file_di_configurazione`). Attesa
+massima 20 minuti per comando; i codici di uscita dei `.bat` non sono documentati e non decidono l'esito. Il tentativo
+registra `via: "multifile"`; la modalita' resta `manuale` (= reale), quindi copia `trasmessa` e tentativo `trasmesso`
+come per Desktop Telematico. **Da collaudare** sulla versione installata (1.7.6): nomi delle cartelle, formato del `.esi`,
+richiesta della password all'autenticazione da riga di comando. Il primo invio vero lo fa il professionista su una
+pratica effettiva autorizzata.
 
 ## 4. Ricevute ed esiti successivi
 

@@ -1,11 +1,15 @@
 """Percorso di invio della pratica: copia congelata, conferma nell'app, trasmissione, riconciliazione.
 
-Due modalita', mai una trasmissione reale dal programma:
+Tre modalita':
 - ``simulata``: servizio fittizio locale (``TrasportoSimulato``) per PROVARE il percorso completo (anche rete interrotta e
   riconciliazione). L'esito e' sempre ``simulazione``: non dimostra nulla sull'Agenzia. Sulla copia reale la prova e' un
   tentativo separato (``prove``): la copia resta ``confermata`` e l'invio reale resta possibile.
 - ``manuale``: il programma non invia; restituisce le istruzioni per l'invio con gli strumenti ufficiali (Desktop Telematico /
   Entratel) e registra poi il protocollo con la riconciliazione. L'esito resta ``da_collaudare``.
+- ``multifile`` (11/12/2026, richiesta dell'utente: «io voglio che l'utente con le sue credenziali entratel possa inviare
+  dichiarazione di successione direttamente dal programma»): INVIO REALE con Entratel-Multifile installato e configurato
+  sul PC (``collegamenti/multifile.py``): file controllato della copia -> runAutentica -> runInvio -> protocollo dal .esi.
+  Solo dall'interfaccia (canale ``gui``). Le credenziali restano in Multifile: il programma non le legge.
 
 La conferma della trasmissione si da' solo dall'interfaccia (canale ``gui``), mai da MCP: l'adattatore lo impone.
 Credenziali e certificati non passano di qui.
@@ -14,7 +18,7 @@ from __future__ import annotations
 
 from .errori import ConflittoRevisione, DatiNonValidi
 
-MODALITA = ("simulata", "manuale")
+MODALITA = ("simulata", "manuale", "multifile")
 
 
 class InvioMixin:
@@ -26,7 +30,56 @@ class InvioMixin:
             if getattr(self, "_trasporto_simulato", None) is None:   # lato 'server' fittizio: vive quanto il servizio
                 self._trasporto_simulato = TrasportoSimulato()
             return InvioAdattatore(self.arch, self._trasporto_simulato)
+        if modalita == "multifile":
+            return InvioAdattatore(self.arch, self._trasporto_multifile())
         return InvioAdattatore(self.arch)
+
+    # ------------------------------------------------------------------ Entratel-Multifile
+    def _trasporto_multifile(self, copia_id: str | None = None):
+        """Trasporto di Multifile per la cartella impostata o rilevata. Con ``copia_id`` porta il file controllato (.dcm)
+        della copia: quello prodotto dal controllo ufficiale associato, sullo stesso XML congelato."""
+        from . import strumenti
+        from .collegamenti.multifile import TrasportoMultifile
+        cartella = strumenti.multifile()["cartella"]
+        if not cartella:
+            raise DatiNonValidi("Entratel-Multifile non trovato: installalo e indica la sua cartella in Impostazioni -> "
+                                "Strumenti e percorsi")
+        dcm = nome = None
+        if copia_id:
+            dcm, nome = self._dcm_della_copia(copia_id)
+        return TrasportoMultifile(cartella, dcm=dcm, nome_base=nome,
+                                  esecutore=getattr(self, "_esecutore_multifile", None),
+                                  assestamento=getattr(self, "_assestamento_multifile", 3.0))   # i test lo azzerano
+
+    def _dcm_della_copia(self, copia_id: str) -> tuple[bytes, str]:
+        from .collegamenti.base import DepositoArtefatti, RegistroJob
+        from .collegamenti.controllo import TIPO_JOB
+        from .collegamenti.invio import TIPO_COPIA
+        reg = RegistroJob(self.arch)
+        c = reg.leggi(copia_id, TIPO_COPIA)
+        ctl_id = c["input"].get("controllo_job_id")
+        tel = next((m for m in c["input"]["manifest"] if m["ruolo"] == "telematico"), None)
+        if not ctl_id or tel is None:
+            raise DatiNonValidi("la copia non ha un controllo ufficiale associato: serve per l'invio con Multifile")
+        ctl = reg.leggi(ctl_id, TIPO_JOB)
+        if ctl["input"].get("xml_sha256") != tel["sha256"]:
+            raise DatiNonValidi("il controllo ufficiale associato riguarda un file diverso dalla copia congelata")
+        art = next((a for a in ctl["risultato"].get("artefatti", []) if a.get("ruolo") == "file_controllato_dcm"), None)
+        if art is None:
+            raise DatiNonValidi("il controllo ufficiale non ha prodotto il file controllato (.dcm), che Multifile autentica: "
+                                "esegui il controllo ufficiale dal programma con Java e il componente SUC13, poi prepara di "
+                                "nuovo la copia")
+        return DepositoArtefatti(self.arch).leggi(art), ctl_id
+
+    def invio_multifile_stato(self) -> dict:
+        """Multifile pronto per l'invio dal programma? Non lancia nulla e non apre i file di configurazione."""
+        from . import strumenti
+        from .collegamenti.multifile import TrasportoMultifile
+        cartella = strumenti.multifile()["cartella"]
+        if not cartella:
+            return {"disponibile": False, "cartella": None, "cartelle": {},
+                    "motivo": "Entratel-Multifile non trovato: installalo e indica la sua cartella in Impostazioni"}
+        return TrasportoMultifile(cartella).stato().asdict()
 
     @staticmethod
     def _copia_json(r) -> dict:
@@ -73,15 +126,39 @@ class InvioMixin:
             copia_id, impronta_mostrata=impronta_mostrata, utente=utente, canale=canale))
 
     def invio_trasmetti(self, copia_id: str, chiave_richiesta: str, *, modalita: str = "simulata", canale: str = "gui") -> dict:
-        """Trasmette la copia confermata: ``simulata`` (servizio fittizio) o ``manuale`` (istruzioni, nessun invio)."""
-        r = self._adattatore_invio(modalita).trasmetti(copia_id, chiave_richiesta=chiave_richiesta, canale=canale)
+        """Trasmette la copia confermata: ``simulata`` (servizio fittizio), ``manuale`` (istruzioni, nessun invio) o
+        ``multifile`` (invio reale con Entratel-Multifile, solo dall'interfaccia)."""
+        if modalita == "multifile":
+            from .collegamenti.base import ConfermaNonValida
+            if canale != "gui":
+                raise ConfermaNonValida("l'invio all'Agenzia con Entratel-Multifile si avvia solo dall'interfaccia del "
+                                        "programma, non da " + canale)
+            from .collegamenti.invio import InvioAdattatore
+            tr = self._trasporto_multifile(copia_id)
+            if self.invio_copia(copia_id)["stato"] == "confermata":
+                # prima di registrare il tentativo: se Multifile non e' pronto non si scrive nulla. Con la copia in un
+                # altro stato decide l'adattatore (stessa richiesta ripetuta, invio gia' avviato: nessun nuovo invio)
+                tr.verifica_pronto()
+            r = InvioAdattatore(self.arch, tr).trasmetti(copia_id, chiave_richiesta=chiave_richiesta, canale=canale)
+        else:
+            r = self._adattatore_invio(modalita).trasmetti(copia_id, chiave_richiesta=chiave_richiesta, canale=canale)
         out = r.asdict()
         out["job_id"], out["stato"] = out["dettaglio"].get("job_id"), out["dettaglio"].get("stato")
         out["modalita"] = modalita
         out["prova"] = bool(out["dettaglio"].get("prova_simulata"))
-        out["avvertenza"] = ("PROVA SIMULATA: nessun file e' stato inviato all'Agenzia delle Entrate; la copia confermata resta "
-                             "disponibile per l'invio reale." if modalita == "simulata"
-                             else "Il programma NON ha trasmesso nulla: segui le istruzioni, poi registra l'esito con la riconciliazione.")
+        if modalita == "simulata":
+            out["avvertenza"] = ("PROVA SIMULATA: nessun file e' stato inviato all'Agenzia delle Entrate; la copia confermata "
+                                 "resta disponibile per l'invio reale.")
+        elif modalita == "multifile":
+            out["avvertenza"] = {"trasmesso": "Inviata all'Agenzia delle Entrate con Entratel-Multifile: protocollo "
+                                 + str(out["dettaglio"].get("protocollo") or ""),
+                                 "non_trasmesso": "Il file NON e' partito: " + str(out["dettaglio"].get("motivazione") or ""),
+                                 }.get(out["stato"], "Esito dell'invio non certo: NON reinviare. "
+                                       + str(out["dettaglio"].get("errore_rete") or out.get("azione_richiesta") or "")
+                                       .replace("Esito incerto: NON reinviare. ", "", 1))
+        else:
+            out["avvertenza"] = ("Il programma NON ha trasmesso nulla: segui le istruzioni, poi registra l'esito con la "
+                                 "riconciliazione.")
         return out
 
     def invio_riconcilia(self, tentativo_id: str, evidenze: dict | None = None, *, modalita: str | None = None) -> dict:
@@ -91,7 +168,11 @@ class InvioMixin:
         if modalita is not None and modalita != registrata:
             raise DatiNonValidi("modalita' diversa da quella del tentativo")
         modalita = registrata
-        r = self._adattatore_invio(modalita).riconcilia(tentativo_id, evidenze=evidenze)
+        if t["input"].get("via") == "multifile" and not evidenze:
+            # senza evidenze si rileggono i file di esito di Multifile (le regole di abbinamento restano dell'adattatore)
+            r = self._adattatore_invio("multifile").riconcilia(tentativo_id)
+        else:
+            r = self._adattatore_invio(modalita).riconcilia(tentativo_id, evidenze=evidenze)
         out = r.asdict()
         out["job_id"], out["stato"] = out["dettaglio"].get("job_id"), out["dettaglio"].get("stato")
         out["modalita"] = modalita
@@ -120,7 +201,8 @@ class InvioMixin:
             stato_t = t["stato"] if t else None
             tentativo_aperto = {"job_id": t["job_id"] if t else None, "stato": stato_t, "copia_id": aperta["job_id"],
                                 "da_riconciliare": stato_t in DA_RICONCILIARE,
-                                "modalita": ad._modalita_tentativo(t) if t else None}
+                                "modalita": ad._modalita_tentativo(t) if t else None,
+                                "via": t["input"].get("via") if t else None}
         elenco = []
         for c in copie:
             d = c["dettaglio"]
@@ -132,7 +214,8 @@ class InvioMixin:
                            "attiva": aperta is not None and c["job_id"] == aperta["job_id"]})
         return {"pratica_id": pratica_id, "copie": copie,
                 "copia_attiva": aperta["job_id"] if aperta is not None else None,
-                "tentativo_aperto": tentativo_aperto, "elenco_copie": elenco}
+                "tentativo_aperto": tentativo_aperto, "elenco_copie": elenco,
+                "multifile": self.invio_multifile_stato()}
 
     def ricevuta_acquisisci(self, pratica_id: str, tentativo_id: str, contenuto: bytes, *, nome: str,
                            tipo: str, esito: str | None = None) -> dict:

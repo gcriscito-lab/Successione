@@ -152,7 +152,7 @@ def istruzioni_invio(nome_file: str | None = None, impronta: str | None = None, 
                      percorso_dcm: str | None = None) -> str:
     """Passi dell'invio reale con i percorsi degli strumenti dell'utente. Il programma NON trasmette."""
     dt, mf = desktop_telematico(), multifile()
-    righe = ["Invio da eseguire con gli strumenti ufficiali (questo programma NON trasmette e non usa le tue credenziali):"]
+    righe = ["Invio da eseguire con gli strumenti ufficiali (in questa modalita' il programma NON trasmette e non usa le tue credenziali):"]
     passi: list[list[str]] = []   # numerati alla fine: il passo di Multifile c'e' solo se lo strumento e' presente (11/12/2026)
     passi.append(["Usa la copia congelata" + (f", cioe' il file «{nome_file}»" if nome_file else "") + ", che scarichi con «Scarica la "
                   "copia congelata»: senza rinominarlo e senza modificarlo. Non usare file scaricati in precedenza, per esempio "

@@ -16,8 +16,10 @@ Principi (specifica §9, §10, A17-A19):
   da un tentativo simulato. La prova e' un tentativo marcato `prova` (elenco `prove` della copia): non cambia lo stato
   della copia, non diventa `tentativo_corrente`, non conta per la riconciliazione reale ne' per lo stato della pratica.
 
-NESSUNA TRASMISSIONE REALE: l'unico trasporto "reale" e' `TrasportoManualeTracciato`, che non invia nulla e
-chiede all'utente di usare gli strumenti ufficiali (Desktop Telematico / Entratel-Multifile), poi riconcilia.
+Trasporti reali: `TrasportoManualeTracciato`, che non invia nulla e chiede all'utente di usare gli strumenti ufficiali
+(Desktop Telematico / Entratel-Multifile), poi riconcilia; `multifile.TrasportoMultifile` (11/12/2026, richiesta
+dell'utente), che lancia i comandi di Entratel-Multifile installato sul PC con le credenziali configurate in Multifile.
+Il tentativo registra `via` ("multifile"); la modalita' resta "manuale" (= invio reale, non simulato).
 """
 from __future__ import annotations
 
@@ -151,6 +153,10 @@ class RispostaInvio:
     originale: bytes | None = None
     data: str | None = None
     candidati: list[dict] = field(default_factory=list)
+    # 11/12/2026 (Entratel-Multifile): evidenze da valutare con le regole della riconciliazione (es. {"esi": testo}) e
+    # prova dell'esito gia' determinato dal trasporto (es. invio non avviato perche' l'autenticazione non e' riuscita)
+    evidenze: dict | None = None
+    prova: dict | None = None
 
 
 @runtime_checkable
@@ -164,7 +170,7 @@ class TrasportoInvio(Protocol):
 
 
 ISTRUZIONI_INVIO_MANUALE = (
-    "Invio da eseguire con gli strumenti ufficiali (questo programma NON trasmette):\n"
+    "Invio da eseguire con gli strumenti ufficiali (in questa modalita' il programma NON trasmette):\n"
     "1. Esportare il file indicato (impronta SHA-256 riportata) senza modificarlo.\n"
     "2. Con Desktop Telematico (Entratel) o Entratel-Multifile: controllo SUC13 -> file controllato (.dcm) -> "
     "Autentica (.ccf) -> Invia. Le credenziali restano nello strumento ufficiale.\n"
@@ -252,7 +258,7 @@ def _data_esi(v) -> datetime | None:
     """startDate del .esi (GGMMAAAAhhmmss, ora locale della postazione) come istante UTC."""
     try:
         return datetime.strptime(str(v or "").strip(), "%d%m%Y%H%M%S").astimezone(timezone.utc)
-    except ValueError:
+    except (ValueError, OSError, OverflowError):   # Windows: astimezone() fallisce per date fuori intervallo
         return None
 
 
@@ -593,7 +599,7 @@ class InvioAdattatore:
             self.job.crea(TIPO_TENTATIVO, copia["pratica_id"], {
                 "copia_id": copia_id, "sha256": tel["sha256"], "nome": tel["nome"], "canale": canale,
                 "impronta_conferma": copia["input"]["impronta_conferma"], "trasporto": type(self.trasporto).__name__,
-                "modalita": "manuale" if self.trasporto.reale else "simulata",
+                "modalita": "manuale" if self.trasporto.reale else "simulata", "via": getattr(self.trasporto, "via", None),
                 "precedenti": len(copia["risultato"].get("tentativi", []))}, stato=CREATO, chiave=chiave_richiesta)
 
         def nessun_altro_invio(elenca) -> str | None:
@@ -625,8 +631,21 @@ class InvioAdattatore:
                                                                      "sha256": tel["sha256"]})
         except (TimeoutError, ConnectionError, OSError) as e:
             resp = RispostaInvio("incerto", motivo=f"{type(e).__name__}: {e}")
-        self._applica_risposta(tid, resp, da=[IN_TRASMISSIONE])
+        resp, prova = self._con_evidenze(tid, resp)
+        self._applica_risposta(tid, resp, da=[IN_TRASMISSIONE], prova=prova)
         return self.leggi_tentativo(tid)
+
+    def _con_evidenze(self, tid: str, resp: RispostaInvio) -> tuple[RispostaInvio, dict | None]:
+        """Le evidenze portate dal trasporto (file .esi di Multifile) valgono solo se superano le regole della riconciliazione;
+        altrimenti resta la risposta del trasporto (incerta)."""
+        if resp.evidenze:
+            r2, p2 = self._valuta_evidenze(self.job.leggi(tid, TIPO_TENTATIVO), resp.evidenze)
+            if r2 is not None:
+                if r2.tipo in ("incerto", "sconosciuto") and resp.motivo and resp.motivo != r2.motivo:
+                    # l'esito resta incerto: si conserva anche cio' che ha detto il trasporto (per esempio il .ccf tolto)
+                    r2.motivo = ((r2.motivo + " ") if r2.motivo else "") + resp.motivo
+                return r2, p2
+        return resp, resp.prova
 
     def _trasmetti_prova(self, copia: dict, tid: str, gia: dict | None, chiave: str, canale: str) -> RisultatoAdattatore:
         """Prova simulata su una copia reale confermata: la copia resta 'confermata' e disponibile per l'invio reale.
@@ -691,7 +710,9 @@ class InvioAdattatore:
             patch.update({"errore_rete": resp.motivo if resp.tipo == "incerto" else t["risultato"].get("errore_rete"),
                           "candidati": resp.candidati,
                           "azione_richiesta": "Esito incerto: NON reinviare. "
-                                              + (resp.motivo + " " if resp.tipo == "sconosciuto" and resp.motivo else "")
+                                              + (resp.motivo + " " if resp.motivo and (resp.tipo == "sconosciuto"
+                                                                                        or getattr(self.trasporto, "via", None))
+                                                 else "")
                                               + "Riconciliare consultando protocolli ed "
                                               "esiti (Ricerca ricevute, Multifile R01/R02, file .esi)."})
             nuovo = ESITO_INCERTO if t["stato"] == IN_TRASMISSIONE else None
@@ -726,7 +747,7 @@ class InvioAdattatore:
         r = t["risultato"]
         modalita = self._modalita_tentativo(t)
         return risultato_da_job(t, Esito.SIMULAZIONE if modalita == "simulata" else self._esito_tentativo(t["stato"]),
-                                artefatti=r.get("artefatti", []), modalita=modalita,
+                                artefatti=r.get("artefatti", []), modalita=modalita, via=t["input"].get("via"),
                                 azione_richiesta=r.get("azione_richiesta"), copia_id=t["input"]["copia_id"],
                                 protocollo=r.get("protocollo"), motivazione=r.get("motivazione"),
                                 errore_rete=r.get("errore_rete"), prova=r.get("prova"),
@@ -754,6 +775,8 @@ class InvioAdattatore:
                 resp = self.trasporto.consulta({"sha256": t["input"]["sha256"], "nome": t["input"]["nome"],
                                                 "tentativo_id": tentativo_id})
                 prova = {"metodo": "consultazione del trasporto", "ts": ora()}
+                if resp.evidenze:
+                    resp, prova = self._con_evidenze(tentativo_id, resp)
             except (TimeoutError, ConnectionError, OSError) as e:
                 resp, prova = RispostaInvio("sconosciuto", motivo=f"consultazione fallita: {e}"), None
         self._applica_risposta(tentativo_id, resp, da=DA_RICONCILIARE, prova=prova)
@@ -762,7 +785,17 @@ class InvioAdattatore:
     def nomi_noti_tentativo(self, t: dict) -> set[str]:
         """Nomi base (minuscoli, senza estensione) con cui il file del tentativo puo' comparire nel .esi: nome congelato
         (`<sha16>`), copia scaricata (`copia_congelata`), file scaricato (`successione_revN`), file controllato del
-        controllo associato (`<ctl_job>`). Dipendono dai nomi usati dal programma (web.py, elaborati.py)."""
+        controllo associato (`<ctl_job>`). Dipendono dai nomi usati dal programma (web.py, elaborati.py).
+
+        Invio fatto dal programma con Multifile (``via == "multifile"``): il file l'ha consegnato il programma con il nome
+        `<ctl_job>` e vale SOLO quello. I nomi generici (`copia_congelata`, `successione_revN`) sono comuni a tutte le
+        pratiche: rileggendo tutti i .esi della cartella di Multifile una riga di un'altra dichiarazione passerebbe."""
+        if t["input"].get("via") == "multifile":
+            try:
+                ctl = self.job.leggi(t["input"]["copia_id"], TIPO_COPIA)["input"].get("controllo_job_id")
+            except (NonTrovato, KeyError):
+                ctl = None
+            return {ctl.lower()} if ctl else set()
         out = {_base_nome(t["input"].get("nome", "")), (t["input"].get("sha256") or "")[:16], "copia_congelata"}
         try:
             c = self.job.leggi(t["input"]["copia_id"], TIPO_COPIA)
@@ -811,6 +844,13 @@ class InvioAdattatore:
                     scartate.append({**r, "motivo_scarto": "protocollo gia' associato a un altro tentativo"})
                 else:
                     righe.append(r)
+            if len({(x.get("resultCode"), x.get("protocollo")) for x in righe}) > 1:
+                # piu' righe INVIO diverse per lo stesso file: non si sceglie (ne' l'ultima ne' la prima)
+                return (RispostaInvio("sconosciuto", motivo=(
+                    f"{len(righe)} righe INVIO diverse dei file di esito sono riferibili a questo tentativo (il file puo' "
+                    "essere stato inviato piu' volte): verificare nelle ricevute e riconciliare con {'protocollo': ...}"),
+                    candidati=[{k: x.get(k) for k in ("fileName", "startDate", "resultCode", "protocollo")} for x in righe]),
+                        {"metodo": "file .esi di Entratel-Multifile (piu' righe)", "ts": ora()})
             if righe:
                 r = righe[-1]
                 prova = {"metodo": "file .esi di Entratel-Multifile", "riga": r, "ts": ora(),

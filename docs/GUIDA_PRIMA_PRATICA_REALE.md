@@ -47,7 +47,10 @@ dichiarazione resta del professionista, e il programma e' un assistente di compi
    1. **Prepara invio**: congela il file XML aggiornato con il controllo ufficiale positivo. Se compare «Requisiti per la conferma», correggi
       (di solito: controllo non positivo o file rigenerato dopo il controllo) e ripeti.
    2. Spunta «Ho verificato il file…» e premi **Conferma questa copia** (solo dall'interfaccia: Claude non puo' confermare).
-   3. Premi **Avvia l'invio reale con Desktop Telematico…** e conferma: il programma NON trasmette, ma registra il **tentativo** (stato «attesa invio manuale») e
+   3. *Con Entratel-Multifile installato e configurato* puoi premere **Invia all'Agenzia con Entratel-Multifile…**: il programma
+      autentica e invia questa copia (password dell'ambiente di sicurezza nella finestra di Multifile) e registra il protocollo;
+      salta allora il passo 4 qui sotto e i punti 10 e 11. È la prima volta che si usa con l'Agenzia: controlla il protocollo e la prima ricevuta.
+      Altrimenti premi **Avvia l'invio reale con Desktop Telematico…** e conferma: il programma NON trasmette, ma registra il **tentativo** (stato «attesa invio manuale») e
       mostra nome e SHA-256 del file da inviare. Senza questo passo protocollo, `.esi` e ricevute non hanno un tentativo a cui
       agganciarsi.
    4. **Scarica la copia congelata** (`copia_congelata.xml`) e usa quel file, **senza rinominarlo**: il nome serve ad abbinare il `.esi`.

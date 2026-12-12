@@ -22,12 +22,13 @@ Nella cartella indicata dalla variabile `SUCCESSIONI_DATA`. Per provare il progr
 - Senza veraPDF l'esito è sempre «non verificato», mai «conforme». Con Ghostscript 10.08.0 e veraPDF 1.30.3 (profilo PDF/A-1b) installati e configurati (`SUCCESSIONI_GS`, `SUCCESSIONI_VERAPDF`, `SUCCESSIONI_ICC`) il collaudo sul corpus sintetico passa; non è la verifica ufficiale (servizio CIVIS dell'Agenzia).
 - Gli allegati oltre 5 MB si possono suddividere dalla scheda File.
 
-## Invio (prova simulata)
+## Invio
 Nella scheda File, sezione «Invio»:
 1. **Prepara invio**: congela il file XML completo con il controllo ufficiale locale positivo (servono entrambi).
 2. Controlla impronta, file e fornitore, spunta la verifica e **Conferma questa copia**. La conferma si dà solo nell'app, mai dall'assistente.
 3. **Invia in PROVA (simulata)**: usa un servizio fittizio locale. Non trasmette nulla all'Agenzia delle Entrate e serve solo a provare il percorso (anche rete interrotta e riconciliazione).
-4. **Avvia l'invio reale con Desktop Telematico…**: il programma non trasmette, registra il tentativo e mostra i passi. Invia il file con Desktop Telematico / Entratel (credenziali nello strumento ufficiale) e registra poi l'esito con la riconciliazione.
+4. **Invia all'Agenzia con Entratel-Multifile…** (11/12/2026): con Entratel-Multifile installato e configurato (ambiente di sicurezza; utente, password e PIN Entratel nel suo pannello «Invio») il programma autentica e invia la copia confermata e registra il protocollo. Conferma richiesta; la password dell'ambiente di sicurezza si scrive nella finestra di Multifile; le credenziali restano in Multifile. Le cartelle di Multifile devono essere vuote (altrimenti il pulsante non compare e la nota dice quali file ci sono). Esito incerto: niente reinvio, **Rileggi gli esiti di Multifile**. **Da collaudare** con l'Agenzia.
+5. **Avvia l'invio reale con Desktop Telematico…**: il programma non trasmette, registra il tentativo e mostra i passi. Invia il file con Desktop Telematico / Entratel (credenziali nello strumento ufficiale) e registra poi l'esito con la riconciliazione.
 Un file non si invia due volte: dopo un tentativo, anche incerto, si riconcilia invece di reinviare. Se cambi i dati della pratica, la copia diventa obsoleta.
 
 ## Backup e ripristino
@@ -54,7 +55,7 @@ Un file non si invia due volte: dopo un tentativo, anche incerto, si riconcilia 
 - `successioni ripristina <backup> --destinazione <cartella nuova>` ripristina solo in una cartella nuova: non sovrascrive mai dati esistenti.
 
 ## Cosa il programma NON fa
-- Non invia nulla all'Agenzia e non usa credenziali: l'invio nell'app è una prova simulata, quello reale si fa con gli strumenti ufficiali.
+- Non usa ne' conserva credenziali: l'invio reale passa da Entratel-Multifile (credenziali nella sua configurazione) o da Desktop Telematico. «Invia in PROVA (simulata)» non trasmette nulla.
 - Quadri o casi non coperti: rinunce, trust, beni esteri, agevolazioni diverse da prima casa e art. 25, rappresentanti di legatari, testamento estero. Testamento con eredi e legatari persone fisiche: supportato (controllo locale su dati sintetici). Selezionarli blocca la finalizzazione.
 - La dichiarazione sostitutiva è gestita per i codici 1 e 2 (indica estremi della prima dichiarazione, con volume 88888 o 88889, e le imposte già versate); il codice 3 (solo documentazione) non è supportato. Restano esclusi rimborsi, tardive con imposta aggiuntiva e sanzioni.
 - I dati strutturati hanno una maschera nell'interfaccia: superficie, ripartizione, estremi di trascrizione/registrazione nell'ispettore del bene o della passività; dati della dichiarazione (stato civile, presentatore, versamento, testamento) e «Agevolazione prima casa (Sezione II del quadro EH)» nel frontespizio; codice P/X/Z nell'ispettore della riga di devoluzione (scheda DV); tipo di titolo, con «esente» (valore in ValoreEsente), nell'ispettore del quadro EO. Gli aiuti e i valori ammessi stanno in `schema.STRUTTURATI` e riportano solo le fonti di `docs/regole/prima_casa.md` e dell'XSD. Resta solo da MCP o API la rateazione (`pagamento_rateale`, non supportata).

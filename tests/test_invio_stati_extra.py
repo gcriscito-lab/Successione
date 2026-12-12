@@ -74,5 +74,7 @@ def test_stati_iniziali_di_una_pratica_senza_copie(tmp_path):
 def test_invio_stato_del_servizio_senza_copie(tmp_path):
     s = Servizio(Archivio(tmp_path / "dati"))
     pid = s.crea_pratica("Prova")["pratica_id"]
-    assert s.invio_stato(pid) == {"pratica_id": pid, "copie": [], "copia_attiva": None, "tentativo_aperto": None,
+    st = s.invio_stato(pid)
+    assert isinstance(st.pop("multifile"), dict)   # 11/12/2026: stato di Entratel-Multifile per il pulsante d'invio
+    assert st == {"pratica_id": pid, "copie": [], "copia_attiva": None, "tentativo_aperto": None,
                                   "elenco_copie": []}
