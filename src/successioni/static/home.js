@@ -17,7 +17,7 @@ function voceHome(p) {
 function filtraHome(voci, filtro, cerca) {
   const c = String(cerca || "").trim().toLowerCase();
   return voci.filter(v => {
-    if (c && !String(v.titolo || "").toLowerCase().includes(c)) return false;
+    if (c && !(String(v.titolo || "") + " " + String((v.stato && v.stato.cerca) || "")).toLowerCase().includes(c)) return false;
     const t = v.termine;
     return filtro === "lavorare" ? !!v.stato && !v.completata : filtro === "completate" ? v.completata
       : filtro === "vicine" ? !v.completata && !!t && t.giorni >= 0 && t.giorni <= 60
@@ -89,7 +89,7 @@ function filtriHome(box) {
   let f = $("#homeFiltri");
   if (!f) {
     const chips = h("div", { class: "chips", role: "group", "aria-label": "Mostra" });
-    const cerca = h("input", { type: "search", "aria-label": "Cerca nel titolo", placeholder: "Cerca una pratica", oninput: ev => { HOME.cerca = ev.target.value; renderHome(); } });
+    const cerca = h("input", { type: "search", "aria-label": "Cerca per titolo, cognome, nome o codice fiscale", placeholder: "Cerca una pratica, un nome o un codice fiscale", oninput: ev => { HOME.cerca = ev.target.value; renderHome(); } });
     const ordine = h("select", { "aria-label": "Ordina", onchange: ev => { HOME.ordine = ev.target.value; renderHome(); } },
       h("option", { value: "urgenza" }, "Ordina per urgenza"), h("option", { value: "recenti" }, "Ultime modificate"), h("option", { value: "nome" }, "Per nome"));
     f = h("div", { id: "homeFiltri", class: "filtri-home" }, chips, h("div", { class: "filtri-destra" }, cerca, ordine));

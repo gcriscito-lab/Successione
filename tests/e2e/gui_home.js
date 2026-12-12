@@ -28,6 +28,10 @@ async function run(page, url = "http://127.0.0.1:8813/?t=t0k") {
   await page.fill("#homeFiltri input[type=search]", "Home e2e");
   let righe = await page.$$eval("#elencoPratiche tbody tr", t => t.map(x => x.dataset.pratica));
   assert.deepEqual(righe, [ids.superata, ids.vicina, ids.lontana, ids.senza], "ordine per urgenza: superata, vicina, lontana, senza data");
+  // ricerca anche per cognome e nome delle persone (0.6): «home lontana» non e' nel titolo, solo nel defunto
+  await page.fill("#homeFiltri input[type=search]", "home lontana");
+  assert.deepEqual(await page.$$eval("#elencoPratiche tbody tr", t => t.map(x => x.dataset.pratica)), [ids.lontana], "ricerca per cognome e nome");
+  await page.fill("#homeFiltri input[type=search]", "Home e2e");
   const chip = page.locator("#homeFiltri .chip", { hasText: "Termine superato" });
   assert.match(await chip.textContent(), /\d+$/);
   await chip.click();
