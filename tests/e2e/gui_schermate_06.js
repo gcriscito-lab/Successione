@@ -29,6 +29,11 @@ async function run(page, url = "http://127.0.0.1:8813/?t=t0k") {
   const voci = await page.$$eval(`${riga} .menu-riga[open] .menu-op button`, l => l.map(b => b.textContent));
   assert.deepEqual(voci, ["Duplica la pratica…", "Elimina la pratica…"]);
   assert.equal(await page.$eval("table.tab-pratiche", t => getComputedStyle(t).overflow), "visible", "con il menu aperto la tabella non taglia");
+  // l'elenco si ridisegna da solo (stato delle pratiche dal server): il menu aperto e il cursore restano
+  await page.focus(`${riga} .menu-riga[open] button:has-text("Elimina")`);
+  await page.evaluate(() => renderHome());
+  assert.equal(await page.$eval(`${riga} .menu-riga`, d => d.open), true, "il ridisegno non chiude il menu");
+  assert.equal(await page.evaluate(() => document.activeElement.textContent), "Elimina la pratica…", "il cursore resta sulla voce");
   await page.keyboard.press("Escape");
   assert.equal(await page.$eval(`${riga} .menu-riga`, d => d.open), false, "Esc chiude il menu");
   // Duplica dalla riga: si resta sulla pagina iniziale e la copia compare nell'elenco
@@ -36,6 +41,10 @@ async function run(page, url = "http://127.0.0.1:8813/?t=t0k") {
   await page.click(`${riga} .menu-riga[open] button:has-text("Duplica")`);
   await page.waitForSelector("#dDuplica[open] #dupTitolo");
   assert.equal(await page.inputValue("#dupTitolo"), "Copia di " + titolo);
+  // 13/12/2026 (rilascio 0.6.1): su un PC carico lo stato dal server arriva dopo l'apertura del menu e ridisegnava l'elenco,
+  // chiudendolo. Qui la risposta di /api/cruscotto e' ritardata apposta per riprodurlo sempre.
+  let ritardate = 0;
+  await page.route("**/api/cruscotto*", async r => { ritardate++; await new Promise(x => setTimeout(x, 1500)); await r.continue(); });
   await page.click("#dDuplica[open] button.pil");
   await page.waitForFunction(t => S.pratiche.some(p => p.titolo === "Copia di " + t), titolo);
   assert.equal(await page.evaluate(() => S.P), null, "dalla pagina iniziale la copia non si apre");
@@ -44,7 +53,10 @@ async function run(page, url = "http://127.0.0.1:8813/?t=t0k") {
   const rigaCopia = `#elencoPratiche tr[data-pratica="${copia}"]`;
   await page.waitForSelector(rigaCopia);
   await page.click(`${rigaCopia} .menu-riga > summary`);
-  await page.click(`${rigaCopia} .menu-riga[open] button:has-text("Elimina")`);
+  await page.waitForTimeout(2000);                     // nel frattempo arriva lo stato ritardato e l'elenco si ridisegna
+  assert.ok(ritardate > 0, "la risposta ritardata c'e' stata");
+  await page.unroute("**/api/cruscotto*");
+  await page.click(`${rigaCopia} .menu-riga[open] button:has-text("Elimina")`, { timeout: 5000 });
   await page.waitForSelector("#dElimina[open] #elimTitolo");
   assert.match(await page.textContent("#dElimina"), new RegExp("«Copia di " + titolo + "»"));
   await page.fill("#elimTitolo", "Copia di " + titolo);

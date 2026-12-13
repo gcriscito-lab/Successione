@@ -17,6 +17,9 @@
   formula di `valore_catastale.py` (`_it`); `app.js` `separatoriImporto` toglie i separatori alla prima modifica parziale
   (beforeinput, cursore conservato) e li rimette all'uscita; G10 etichette lunghe in forma breve se non stanno sulla riga (`ispettore.js` `etichetteBrevi`, la regola B04 «una
   riga» resta).
+- Correzione dopo l'unione nella 0.6.1: il menu «Azioni» si richiudeva da solo se lo stato delle pratiche (`/api/cruscotto`)
+  arrivava dopo l'apertura e ridisegnava l'elenco (PC carico). `home.js` `statoMenuRiga` riapre il menu e rimette il cursore;
+  la prova ritarda apposta la risposta di 1,5 s (fallisce con il codice precedente).
 - Non fatti (non approvati): G4, G5, G7.
 - Prove: `tests/e2e/gui_schermate_06.js` (dati sintetici, aggiunta a `esegui_tutti.py`). Solo interfaccia locale: nessun controllo
   o invio ufficiale.
