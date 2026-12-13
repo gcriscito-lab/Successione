@@ -258,6 +258,22 @@ function importoIt(v, migliaia) {
   if (!m) return String(v);
   return m[1] + (migliaia ? m[2].replace(/\B(?=(\d{3})+(?!\d))/g, ".") : m[2]) + (m[3] !== undefined ? "," + m[3] : "");
 }
+/* G9 (13/12/2026): campo importo con i separatori delle migliaia («126.000»). Alla prima modifica che non sostituisce tutto il
+   testo (togliere o aggiungere una cifra) i separatori spariscono e il cursore resta fra le stesse cifre: togliendo uno zero da
+   «126.000» si ottiene «12600», non «126.00» (= 126 euro). Uscendo dal campo si riformatta. Non si tocca il valore all'ingresso
+   nel campo: la selezione fatta entrando (Tab, doppio clic) si perderebbe e il testo scritto finirebbe in coda. */
+function separatoriImporto(el) {
+  const cifre = () => { const v = leggi("importo", el.value); return typeof v === "string" && /^-?\d+(\.\d+)?$/.test(v) ? v : null; };
+  el.addEventListener("beforeinput", () => {
+    const prima = el.value, v = prima.includes(".") ? cifre() : null; if (v === null) return;
+    const nuovo = importoIt(v, false), ini = el.selectionStart, fin = el.selectionEnd;
+    if (nuovo === prima || ini === null || (ini === 0 && fin === prima.length)) return;   // tutto selezionato: si sostituisce
+    const sposta = p => p - (prima.slice(0, p).match(/\./g) || []).length;               // i punti tolti prima del cursore
+    el.value = nuovo; el.setSelectionRange(sposta(ini), sposta(fin));
+  });
+  el.addEventListener("blur", () => { const v = cifre(); if (v !== null) el.value = importoIt(v, true); });
+  return el;
+}
 /* Numeri decimali tenuti come testo nella pratica, col punto (consistenza: 5.5 vani), ma scritti e mostrati con la virgola come
    gli importi (11/12/2026: «5,5» era accettato nel campo e poi rifiutato all'esportazione con «usare il punto»). */
 const DECIMALI_TESTO = new Set(["beni.consistenza"]);

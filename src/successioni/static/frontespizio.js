@@ -219,7 +219,13 @@ function renderFront(main) {
   sel.value = tipo;
   sel.addEventListener('change', () => salvaOps([{ op: 'set', sezione: 'opzioni', campi: { tipo_dichiarazione: sel.value } }]));
   successione.insertBefore(h('div', { class: 'rg' }, h('label', {}, 'Tipo di dichiarazione'), sel), successione.children[1] || null);
-  if (tipo === 'sostitutiva') successione.append(h('p', { class: 'nota' }, 'Sostitutiva: sono gestiti i codici 1 e 2 (il codice 3, solo documentazione, no). Compila gli estremi della prima dichiarazione e le imposte già versate; la sostitutiva deve contenere tutti i quadri, non solo le modifiche.'));
+  // F7a (13/12/2026): il codice 3 e' gestito (solo frontespizio ed EG, telematico/frontespizio.riduci_per_integrativa) e la
+  // sostitutiva si prepara dalla pratica presentata (quadri.js: preparaSostitutiva); il testo precedente diceva il contrario
+  if (tipo === 'sostitutiva') successione.append(h('p', { class: 'nota', id: 'notaSostitutiva' }, 'Sostitutiva con codice 1 o 2: '
+    + 'contiene tutti i quadri, non solo le modifiche; indica gli estremi della prima dichiarazione e le imposte già versate, che il '
+    + 'programma sottrae. Codice 3 (integrativa con sola documentazione): il file contiene solo il frontespizio e il quadro EG con i '
+    + 'documenti; non si calcolano imposte. Se la prima dichiarazione è in archivio, «Prepara la dichiarazione sostitutiva…» '
+    + '(menu «Operazioni» o «File e invio») crea la nuova pratica con dati ed estremi già compilati.'));
   grid.append(successione);
   if (tipo === 'sostitutiva') grid.append(sezioneDatiDichiarazione(['codice_sostitutiva', 'prima_anno', 'prima_volume', 'prima_numero', 'ipotecaria_versata', 'catastale_versata', 'successione_versata', 'circoscrizioni_nuove'], 'Dichiarazione sostituita e imposte già versate'));
   const presentatore = sezioneDatiDichiarazione(CAMPI_DICH.filter(([k]) => k.startsWith('presentatore.')).map(([k]) => k), '3. Presentatore e contatti');
@@ -248,7 +254,13 @@ function renderFront(main) {
   const riduzioni = h('details', { class: 'gruppo-opzionale', open: !!dich.riduzioni_art25 }, h('summary', {}, 'Riduzioni art. 25 e codici L, Q'), sezioneRiduzioni());
   const aziende = h('details', { class: 'gruppo-opzionale', open: S.P.dati.beni.some(b => b.tipo === 'azienda') }, h('summary', {}, 'Dati delle aziende · se presenti'),
     sezioneDatiDichiarazione(['azienda_data_deposito', 'azienda_camera_commercio'], 'Deposito e camera di commercio'));
-  main.append(testamento, stato, pagamenti, morte, primaCasa, riduzioni, aziende);
+  // F1 (13/12/2026): caselle del frontespizio gestite dal server (telematico/frontespizio.py) ma prima senza maschera:
+  // si potevano indicare solo da Claude o importando un file. Il gruppo si apre da solo se una e' gia' compilata.
+  const chiaviCasi = ['legge_estera', 'eventi_eccezionali', 'data_opzione', 'beneficio_inventario', 'residenza_estera_defunto'];
+  const casi = h('details', { class: 'gruppo-opzionale', id: 'casiFrontespizio', open: chiaviCasi.some(valorizzata) },
+    h('summary', {}, 'Legge straniera, eventi eccezionali, opzione art. 24-bis, beneficio d\'inventario, residenza estera del defunto'),
+    sezioneDatiDichiarazione(chiaviCasi, 'Altre caselle del frontespizio'));
+  main.append(testamento, casi, stato, pagamenti, morte, primaCasa, riduzioni, aziende);
   const att = new Set(S.P.dati.opzioni.quadri_attivi || S.schema.predefiniti);
   const box = h('details', { class: 'gruppo-opzionale' }, h('summary', {}, 'Quadri inclusi nella pratica · ' + att.size + ' selezionati'));
   for (const q of S.schema.quadri.filter(x => x.gruppo !== 'frontespizio' && x.id !== 'DV' && (!x.generato || att.has(x.id)))) {

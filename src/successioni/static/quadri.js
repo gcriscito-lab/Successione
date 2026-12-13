@@ -80,7 +80,8 @@ function campoInput(coll, id, campo, kind, val, onMod, tipoBene) {
       el.value = mostra(kind, val);
     } else {
     el = h("input", { name: campo, "aria-label": lbl(coll, campo), autocomplete: "off", list: lista, maxlength: MAX_LUNGHEZZA[coll + "." + campo], class: kind === "cf" ? "mono cf" : (kind === "importo" || kind === "quota" || kind === "decimale" ? "num" : ""), placeholder: kind === "quota" ? "1/2" : kind === "data" ? "GG/MM/AAAA" : "" });
-    el.value = mostra(kind, val);
+    el.value = mostra(kind, val, kind === "importo");   // G9 (13/12/2026): «126.000» a riposo, senza separatori mentre si scrive
+    if (kind === "importo") separatoriImporto(el);
     }
   }
   if (path) el.dataset.path = path;
@@ -169,9 +170,14 @@ function renderVista() {
   if (!q) return;
   const testoTitolo = (q.id === "AN" || q.id === "DV" ? "" : q.id + " — ") + q.titolo;
   const conSigla = !(q.id === "AN" || q.id === "DV");
+  // G2 (13/12/2026): per i quadri degli immobili il titolo e' il nome breve («Terreni», «Fabbricati»…) e il nome ufficiale
+  // sta sotto, piu' piccolo: prima EB ed EC, accorciati, si leggevano tutti e due «Attivo ereditario catasto…»
+  const breveQ = NOMI_IMMOBILI[q.id];
   const titoloQ = h("h1", { title: testoTitolo, class: conSigla ? "con-sigla" : null },
     conSigla ? h("span", { class: "sigla-titolo", "aria-hidden": "true" }, q.id) : null,
-    conSigla ? h("span", { class: "vh" }, q.id + " — ") : null, h("span", { class: "testo-titolo" }, q.titolo));   // se non sta su una riga si accorcia: il testo intero resta nel suggerimento
+    conSigla ? h("span", { class: "vh" }, q.id + " — ") : null,
+    breveQ ? h("span", { class: "testo-titolo titolo-breve" }, breveQ, h("span", { class: "nome-ufficiale" }, q.titolo))
+      : h("span", { class: "testo-titolo" }, q.titolo));   // se non sta su una riga si accorcia: il testo intero resta nel suggerimento
   const arg = typeof argomentoDelQuadro === "function" ? argomentoDelQuadro(q.id) : null;
   const linkIstr = arg ? h("button", { class: "lk istr-quadro", title: "Apre le istruzioni ufficiali alla pagina " + arg.pagina, onclick: () => apriIstruzioni(arg.documento, arg.pagina) }, "Istruzioni del quadro") : null;
   main.append(h("div", { class: "testa-quadro" }, titoloQ, linkIstr, q.coll && (q.vista === "tabella" || q.vista === "documenti") && q.supportato ? menuOperazioni(q) : null));
@@ -613,17 +619,21 @@ async function spostaRiga(q, verso) {
   const tr = document.querySelector('#vista tbody tr[data-key="' + CSS.escape(chiave) + '"]'); if (tr) tr.focus({ preventScroll: false });
 }
 /* Duplica la pratica: dati copiati, allegati e invii no (il server elenca cosa non copia). */
-function duplicaPratica() {
-  if (!S.P) return;
-  const titolo = h("input", { id: "dupTitolo", value: "Copia di " + (S.P.titolo || ""), maxlength: "200" });
+/* 13/12/2026 (F12): anche dalla riga della pagina iniziale, con `bersaglio` = { id, titolo } della pratica; li' si resta
+   sulla pagina iniziale e la copia compare nell'elenco. Senza bersaglio vale la pratica aperta (menu «Operazioni»). */
+function duplicaPratica(bersaglio) {
+  const daHome = !!(bersaglio && bersaglio.id);
+  if (!daHome && !S.P) return;
+  const titoloOrig = daHome ? bersaglio.titolo : S.P.titolo;
+  const titolo = h("input", { id: "dupTitolo", value: "Copia di " + (titoloOrig || ""), maxlength: "200" });
   dialogo("dDuplica", "Duplica la pratica", h("div", {}, h("p", { class: "mut" }, "Si crea una nuova pratica con gli stessi dati. Allegati, file generati e invii non vengono copiati."),
     h("div", { class: "campo" }, h("label", { for: "dupTitolo" }, "Titolo della nuova pratica"), titolo)), "Duplica", () => {
     if (!titolo.value.trim()) return "Scrivi il titolo della nuova pratica.";
-    const pid = S.P.pratica_id, t = titolo.value.trim();
+    const pid = daHome ? bersaglio.id : S.P.pratica_id, t = titolo.value.trim();
     setTimeout(async () => {
-      if (!(await primaSalva())) return;
+      if (!daHome && !(await primaSalva())) return;
       try { const r = await post("/api/pratiche/" + pid + "/duplica", { titolo: t, chiave: crypto.randomUUID() });
-        await caricaPratiche(); await apri(r.pratica_id, "AN");
+        await caricaPratiche(); if (!daHome) await apri(r.pratica_id, "AN");
         msg("Pratica duplicata: «" + r.titolo + "»." + ((r.non_copiati || []).length ? " Non copiati: " + r.non_copiati.join("; ") + "." : ""), "o"); }
       catch (e) { msg(e.message, "e"); }
     }, 0);
@@ -666,7 +676,7 @@ function preparaSostitutiva() {
   if (S.writeBusy) return msg("Salvataggio in corso: attendi prima di preparare la sostitutiva.", "e");
   const pid = S.P.pratica_id, titoloPratica = String(S.P.titolo || "");
   const codice = h("select", { id: "sostCodice" }, CODICI_SOSTITUTIVA.map(([v, t]) => h("option", { value: v }, t)));
-  const nota3 = h("p", { class: "nota stretta", id: "sostNota3", hidden: true }, "Con il codice 3 si presenta solo documentazione: il programma non calcola le imposte e non genera il file di questo tipo di dichiarazione.");
+  const nota3 = h("p", { class: "nota stretta", id: "sostNota3", hidden: true }, "Con il codice 3 si presenta solo documentazione: il file contiene il frontespizio e il quadro EG con i documenti da integrare; non si calcolano imposte. Gli altri dati della pratica restano ma non vanno nel file.");
   codice.addEventListener("change", () => { nota3.hidden = codice.value !== "3"; });
   const titolo = h("input", { id: "sostTitolo", value: "Sostitutiva di " + titoloPratica, maxlength: "200" });
   dialogo("dSostitutiva", "Prepara la dichiarazione sostitutiva", h("div", {},
@@ -725,15 +735,16 @@ function riepilogoSostitutiva(r, daTitolo) {
 }
 /* Elimina la pratica (11/12/2026, privacy): definitiva, solo da qui (non da Claude). Si conferma riscrivendo il titolo; il server
    rifiuta se c'e' un invio non concluso e fa prima una copia di sicurezza dell'archivio (eliminazione.py). */
-async function eliminaPratica() {
-  if (!S.P) return;
-  if (S.writeBusy) return msg("Salvataggio in corso: attendi prima di eliminare la pratica.", "e");
-  const pid = S.P.pratica_id, titoloPratica = String(S.P.titolo || "").trim();
+async function eliminaPratica(bersaglio) {
+  const daHome = !!(bersaglio && bersaglio.id);   // F12: dalla riga della pagina iniziale, senza pratica aperta
+  if (!daHome && !S.P) return;
+  if (!daHome && S.writeBusy) return msg("Salvataggio in corso: attendi prima di eliminare la pratica.", "e");
+  const pid = daHome ? bersaglio.id : S.P.pratica_id, titoloPratica = String((daHome ? bersaglio.titolo : S.P.titolo) || "").trim();
   // 11/12/2026: riepilogo dal server (GET della stessa risorsa): avviso sulle prove di un invio gia' trasmesso e invii senza esito,
   // che fanno rifiutare l'eliminazione. Se il server non lo offre, la finestra resta quella di prima.
   let info = null;
   try { info = await api("/api/pratiche/" + pid + "/elimina"); } catch (_) { /* riepilogo facoltativo */ }
-  if (!S.P || S.P.pratica_id !== pid) return;
+  if (daHome ? !!S.P : (!S.P || S.P.pratica_id !== pid)) return;   // nel frattempo si e' aperta o cambiata pratica
   const bloccata = !!(info && (info.invio_non_concluso || []).length);
   const campo = h("input", { id: "elimTitolo", autocomplete: "off", spellcheck: "false", maxlength: "200", disabled: bloccata });
   const d = dialogo("dElimina", "Elimina la pratica", h("div", {},
@@ -742,7 +753,7 @@ async function eliminaPratica() {
     info && info.avviso ? h("p", { class: "am forte", id: "elimAvviso" }, info.avviso) : null,
     bloccata ? h("p", { class: "err e", id: "elimBloccata" }, "Adesso non si può eliminare: c'è un invio senza esito registrato. Registra prima l'esito (protocollo, file .esi o invio non avvenuto) in «File e invio».") : null,
     h("p", { class: "mut" }, "Prima il programma fa una copia di sicurezza dell'archivio: la pratica resta nelle copie di sicurezza finché non le elimini. Se c'è un invio senza esito registrato, l'eliminazione viene rifiutata."),
-    nMod() ? h("p", { class: "am" }, "Le modifiche non salvate di questa pratica andranno perse.") : null,
+    !daHome && nMod() ? h("p", { class: "am" }, "Le modifiche non salvate di questa pratica andranno perse.") : null,
     h("div", { class: "campo" }, h("label", { for: "elimTitolo" }, "Per confermare, scrivi il titolo della pratica"), campo)),
     "Elimina la pratica", () => {
       if (campo.value.trim() !== titoloPratica) return "Il titolo scritto non coincide con quello della pratica.";

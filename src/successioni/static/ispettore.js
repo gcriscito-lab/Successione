@@ -21,6 +21,26 @@ function renderIns() {
   if (!S.P || S.sel === 'FILE') return;
   if (S.riga) ins.append(h("button", { class: "lk solo-mobile", onclick: tornaTabella }, "↑ Torna alla tabella"));
   insDati(ins);
+  requestAnimationFrame(() => etichetteBrevi(ins));   // dopo i pulsanti «?» (layout.js aggiungiAiuti, in un microtask), prima del disegno
+}
+/* G10 (13/12/2026): un'etichetta della scheda che non sta sulla sua riga («Codice comune amministrativo», «Data della visura
+   catastale») passa alla forma breve gia' prevista per la densita' compatta («Cod. amm.», «Data visura») invece di finire con
+   «…»; il nome intero resta nel suggerimento. Le etichette restano su una riga (B04). Si ricontrolla se il pannello cambia
+   larghezza. */
+function etichetteBrevi(ins) {
+  for (const l of ins.querySelectorAll(".campi-scheda .rg > label")) {
+    if (!l.querySelector(".et-breve")) continue;
+    l.classList.remove("usa-breve");
+    if (l.offsetParent && l.scrollWidth > l.clientWidth + 1) l.classList.add("usa-breve");
+  }
+}
+if (typeof ResizeObserver === "function") {
+  let largh = 0;
+  const oss = new ResizeObserver(voci => { const w = Math.round(voci[0].contentRect.width); if (w !== largh) { largh = w; etichetteBrevi(voci[0].target); } });
+  const avvia = () => { const ins = document.getElementById("ins"); if (ins) oss.observe(ins); };
+  // i caratteri caricati dopo il primo disegno cambiano la larghezza delle etichette
+  if (document.fonts) document.fonts.addEventListener("loadingdone", () => { const ins = document.getElementById("ins"); if (ins) etichetteBrevi(ins); });
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", avvia); else avvia();
 }
 /* Controlla, barra in basso e avvisi del quadro portano qui: in cima a «File e invio», con «Vai al dato» per ogni voce. */
 function vaiControlli() {
@@ -191,8 +211,9 @@ function renderStrutturati(ins, q, r) {
     altri = h('details', { class: 'altri', open: pieno || S.altriAperti ? '' : null, ontoggle: ev => { S.altriAperti = ev.target.open; } },
       h('summary', {}, 'Altri dati del bene'));
     const vp = (S.schema.strutturati || {})['beni.valore_prec_succ'];
-    const inp = h('input', { id: 'vps_' + id, class: 'num', autocomplete: 'off', 'aria-label': vp.etichetta, value: mostra('importo', valore('valore_prec_succ')),
+    const inp = h('input', { id: 'vps_' + id, class: 'num', autocomplete: 'off', 'aria-label': vp.etichetta, value: mostra('importo', valore('valore_prec_succ'), true),
       oninput: ev => scrivi('valore_prec_succ', leggi('importo', ev.target.value)) });
+    separatoriImporto(inp);
     altri.append(h('h3', {}, 'Precedenti successioni o donazioni'), h('div', { class: 'rg' + (vp.aiuto ? ' con-aiuto' : '') }, h('label', { for: 'vps_' + id, title: [vp.etichetta, vp.aiuto].filter(Boolean).join('. ') }, vp.etichetta), h('div', {}, inp, h('div', { class: 'mut aiuto-voce' }, vp.aiuto))));
   }
   if (q.coll === 'persone') {
