@@ -1,5 +1,19 @@
 Novità del programma (le più recenti in alto)
 
+12 dicembre 2026 — pulsanti per archiviare e per la dichiarazione sostitutiva (dopo la 0.6.0, non ancora in un pacchetto)
+- Archiviare una pratica: in «File e invio», nuova sezione «Dopo la presentazione», pulsante «Archivia la pratica» (anche
+  nel menu «Operazioni» dei quadri e, per le pratiche completate, accanto a «Nessuna» nella pagina iniziale). La pratica esce
+  dall'elenco «Tutte» e dai conteggi delle pratiche da lavorare e si trova con il filtro «Archiviate»; cercando un nome
+  compare anche in «Tutte», segnata «Archiviata il …». Non cambia i dati: file, controlli e invii restano validi e la pratica
+  resta modificabile. «Riporta fra le pratiche attive» annulla.
+- Preparare la dichiarazione sostitutiva: pulsante «Prepara la dichiarazione sostitutiva…» nella stessa sezione e nel menu
+  «Operazioni». Si sceglie il codice (1, 2, 3 o «lo scelgo dopo») e il titolo; si crea una NUOVA pratica, quella di partenza
+  non cambia. Alla fine una finestra elenca cosa il programma ha compilato e da dove l'ha preso, cosa resta da compilare o
+  verificare e perché, i riferimenti dell'invio e delle ricevute, quanti allegati ha copiato; poi «Apri la nuova pratica».
+- Limite: con il codice 3 (sola documentazione) il programma non calcola le imposte e non genera il file, come prima.
+- Da collaudare: sostitutiva preparata da una pratica realmente registrata e inviata (provata solo con dati di fantasia e
+  senza invio).
+
 12 dicembre 2026 — versione 0.6.0
 Contiene tutte le novità dopo la 0.5.0, descritte qui sotto con la loro data, più quelle elencate in questa voce. Imposte,
 regole di calcolo e file telematico non cambiano: la data delle regole resta l'11 dicembre 2026.

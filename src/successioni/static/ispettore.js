@@ -490,7 +490,18 @@ async function insFile(dest) {
         'Riepilogo per gli eredi: beni, quote, passività e imposte, con gli stessi importi del file') : null,
       ex.generato ? linkAnteprima('/api/pratiche/' + pid + '/stampa?job=' + ex.job_id, 'Prospetto tecnico del file') : null));
   const invio = passo(5, 'Invio e ricevute', st.trasmissione.stato === 'trasmessa' && st.trasmissione.modalita !== 'simulata', { id: 'invioPratica' });
-  griglia.append(controlli, stato, fornitore, elaborati, controllo, stampa, invio, strumentiStudio(pid));
+  // 0.6 (12/12/2026): dopo la presentazione la pratica si archivia o se ne prepara la sostitutiva (comandi anche nel menu Operazioni)
+  const arch = archiviataIl(pid), trasmessa = st.trasmissione.stato === 'trasmessa' && st.trasmissione.modalita !== 'simulata';
+  const dopo = h('section', { class: 'grp dopo-presentazione', id: 'dopoPresentazione' }, h('h2', {}, 'Dopo la presentazione'),
+    h('p', { class: 'mut' }, 'Se la dichiarazione presentata va corretta, prepara la sostitutiva: è una nuova pratica, questa resta com’è. ' +
+      'Quando la pratica è conclusa puoi archiviarla: esce dall’elenco delle pratiche da lavorare ma resta nell’archivio e si può modificare.'),
+    arch ? h('p', { class: 'nota stretta', id: 'praticaArchiviata' }, 'Pratica archiviata il ' + dataIt(String(arch).slice(0, 10)) + '.') : null,
+    trasmessa ? null : h('p', { class: 'mut piccolo' }, 'Per questa pratica il programma non ha registrato un invio vero: nella sostitutiva le imposte già versate andranno indicate a mano.'),
+    h('div', { class: 'az' },
+      h('button', { type: 'button', class: 'gh', id: 'bSostitutiva', onclick: preparaSostitutiva }, 'Prepara la dichiarazione sostitutiva…'),
+      h('button', { type: 'button', class: 'gh', id: 'bArchivia', onclick: () => archiviaPratica(pid, !arch, S.P.titolo) },
+        arch ? 'Riporta fra le pratiche attive' : 'Archivia la pratica')));
+  griglia.append(controlli, stato, fornitore, elaborati, controllo, stampa, invio, dopo, strumentiStudio(pid));
   await renderInvio(invio, ex, ct);
   // ricevute scaricate dal professionista: si cercano nella cartella dei download (15/11/2026)
   const trovate = h("div", { class: "ricevute-download" });

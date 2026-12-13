@@ -631,6 +631,98 @@ function duplicaPratica() {
   });
   titolo.select();
 }
+/* Archivia (0.6, 12/12/2026): la pratica si mette da parte (pagina iniziale, filtro «Archiviate») o torna fra le altre. Non e' un
+   dato della dichiarazione: nessuna revisione nuova; file, controlli e invii restano validi e la pratica resta modificabile
+   (server: Servizio.archivia_pratica). Si annulla con lo stesso comando, quindi nessuna domanda di conferma. */
+const archiviataIl = pid => ((S.pratiche || []).find(p => p.id === pid) || {}).archiviata || null;
+async function archiviaPratica(pid, archiviata = true, titolo = "") {
+  if (OCCUPATI.has("archivia")) return;
+  OCCUPATI.add("archivia");
+  try {
+    const r = await post("/api/pratiche/" + pid + "/archivia", { archiviata });
+    await caricaPratiche();
+    if (S.P && S.P.pratica_id === pid) render();
+    const nome = titolo ? "«" + titolo + "» " : "";
+    msg(r.archiviata ? "Pratica " + nome + "archiviata: nella pagina iniziale la trovi con il filtro «Archiviate». Resta modificabile."
+      : "Pratica " + nome + "riportata fra le pratiche attive.", "o");
+  } catch (e) { msg("Archiviazione non riuscita: " + e.message, "e"); }
+  finally { OCCUPATI.delete("archivia"); }
+}
+/* Dichiarazione sostitutiva (0.6, 12/12/2026): nuova pratica preparata dal server da questa (Servizio.prepara_sostitutiva);
+   questa pratica non cambia. Il riepilogo dice cosa ha compilato il programma e da dove, cosa resta da compilare e perche'. */
+const CODICI_SOSTITUTIVA = [["", "Lo scelgo dopo, nel frontespizio"], ["1", "1 — nuova trascrizione e voltura"],
+  ["2", "2 — senza nuova trascrizione"], ["3", "3 — integrativa con sola documentazione"]];
+function etichettaCampoSostitutiva(campo) {
+  if (campo === "opzioni.tipo_dichiarazione") return "Tipo di dichiarazione";
+  const k = String(campo || "").split(".").pop(), v = (typeof CAMPI_DICH !== "undefined" ? CAMPI_DICH : []).find(x => x[0] === k);
+  const t = v ? v[1] : k.replaceAll("_", " ");
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+function valoreCampoSostitutiva(campo, valore) {
+  return /_versata$/.test(String(campo)) && /^-?\d+(\.\d+)?$/.test(String(valore)) ? "€ " + importoIt(String(valore), true) : String(valore);
+}
+function preparaSostitutiva() {
+  if (!S.P) return;
+  if (S.writeBusy) return msg("Salvataggio in corso: attendi prima di preparare la sostitutiva.", "e");
+  const pid = S.P.pratica_id, titoloPratica = String(S.P.titolo || "");
+  const codice = h("select", { id: "sostCodice" }, CODICI_SOSTITUTIVA.map(([v, t]) => h("option", { value: v }, t)));
+  const nota3 = h("p", { class: "nota stretta", id: "sostNota3", hidden: true }, "Con il codice 3 si presenta solo documentazione: il programma non calcola le imposte e non genera il file di questo tipo di dichiarazione.");
+  codice.addEventListener("change", () => { nota3.hidden = codice.value !== "3"; });
+  const titolo = h("input", { id: "sostTitolo", value: "Sostitutiva di " + titoloPratica, maxlength: "200" });
+  dialogo("dSostitutiva", "Prepara la dichiarazione sostitutiva", h("div", {},
+    h("p", {}, "Si crea una NUOVA pratica con i dati di questa, pronta per la dichiarazione sostitutiva. Questa pratica non cambia."),
+    h("p", { class: "mut" }, "Il programma riporta gli estremi di registrazione della dichiarazione sostituita e le imposte ipotecaria e catastale già versate, se li trova nella pratica e nel file realmente trasmesso. Copia anche gli allegati. Alla fine ti mostra cosa ha compilato, da dove l'ha preso e cosa resta da compilare."),
+    h("div", { class: "campo" }, h("label", { for: "sostCodice" }, "Codice della dichiarazione sostitutiva"), codice), nota3,
+    h("div", { class: "campo" }, h("label", { for: "sostTitolo" }, "Titolo della nuova pratica"), titolo)), "Prepara la sostitutiva", () => {
+    if (!titolo.value.trim()) return "Scrivi il titolo della nuova pratica.";
+    const corpo = { titolo: titolo.value.trim(), chiave: crypto.randomUUID() };
+    if (codice.value) corpo.codice = codice.value;
+    setTimeout(async () => {
+      if (!(await primaSalva())) return;
+      let r;
+      try { r = await post("/api/pratiche/" + pid + "/sostitutiva", corpo); }
+      catch (e) { msg("Sostitutiva non preparata: " + e.message, "e"); return; }
+      await caricaPratiche();
+      riepilogoSostitutiva(r, titoloPratica);
+    }, 0);
+    return null;
+  });
+  titolo.select();
+}
+function riepilogoSostitutiva(r, daTitolo) {
+  const vecchio = $("#dSostEsito"); if (vecchio) vecchio.remove();
+  const compilati = r.compilati || [], daComp = r.da_compilare || [], rif = r.riferimenti || {};
+  const sezione = (titolo, classe, voci) => voci.length ? [h("h3", {}, titolo), h("ul", { class: "sost-elenco " + classe }, voci)] : [];
+  const righeRif = [];
+  if (rif.invio) righeRif.push(h("li", {}, "Invio trasmesso: protocollo " + rif.invio.protocollo + " (revisione " + rif.invio.revisione + ")",
+    rif.invio.avviso ? h("div", { class: "am" }, rif.invio.avviso.charAt(0).toUpperCase() + rif.invio.avviso.slice(1) + ".") : null));
+  const ric = rif.ricevute || {};
+  if (ric.registrazione || ric.pagamento) righeRif.push(h("li", {}, "Ricevute: " + [ric.registrazione ? "registrazione " + String(ric.registrazione).replaceAll("_", " ") : "",
+    ric.pagamento ? "pagamento " + String(ric.pagamento).replaceAll("_", " ") : ""].filter(Boolean).join(", ")));
+  if (ric.errore) righeRif.push(h("li", { class: "am" }, "Ricevute non lette: " + ric.errore));
+  if (ric.avviso) righeRif.push(h("li", { class: "am" }, ric.avviso.charAt(0).toUpperCase() + ric.avviso.slice(1) + "."));
+  const ef = rif.imposta_successione_dichiarata;
+  if (ef && Object.keys(ef).length) righeRif.push(h("li", {}, "Imposta di successione nel file trasmesso (rigo EF18bis, solo come riferimento): " +
+    Object.entries(ef).map(([k, v]) => k.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase() + " " + (/^-?\d+(\.\d+)?$/.test(String(v)) ? "€ " + importoIt(String(v), true) : v)).join(", ")));
+  const nAll = r.allegati_copiati || 0;
+  const apriNuova = h("button", { type: "button", class: "pil", id: "sostApri" }, "Apri la nuova pratica");
+  const resta = h("button", { type: "button", class: "gh", id: "sostResta" }, "Resta qui");
+  const d = h("dialog", { id: "dSostEsito", class: "dlg-op dlg-sostitutiva", "aria-labelledby": "dSostEsitoT" },
+    h("form", { method: "dialog", onsubmit: ev => ev.preventDefault() }, h("h2", { id: "dSostEsitoT" }, "Sostitutiva preparata"),
+      h("p", {}, "Nuova pratica «", h("strong", {}, r.titolo), "», preparata da «" + daTitolo + "». ",
+        nAll ? (nAll === 1 ? "1 allegato copiato." : nAll + " allegati copiati.") : "Nessun allegato da copiare."),
+      ...sezione("Compilati dal programma", "sost-compilati", compilati.map(x => h("li", {}, h("b", {}, etichettaCampoSostitutiva(x.campo) + ": "),
+        valoreCampoSostitutiva(x.campo, x.valore), h("div", { class: "mut" }, "Fonte: " + x.fonte)))),
+      ...sezione("Da compilare o verificare", "sost-da-compilare", daComp.map(x => h("li", {}, h("b", {}, etichettaCampoSostitutiva(x.campo) + ": "),
+        x.motivo.charAt(0).toUpperCase() + x.motivo.slice(1)))),
+      ...sezione("Riferimenti", "sost-riferimenti", righeRif),
+      h("p", { class: "mut" }, "I dati da compilare si trovano nel frontespizio della nuova pratica, sezione «Dichiarazione sostituita e imposte già versate». La sostitutiva deve contenere tutti i quadri, non solo le modifiche."),
+      h("div", { class: "wiz-az" }, resta, h("span", { class: "sp" }), apriNuova)));
+  d.addEventListener("close", () => d.remove());
+  resta.addEventListener("click", () => { d.close(); msg("Sostitutiva preparata: «" + r.titolo + "». La trovi nella pagina iniziale.", "o"); });
+  apriNuova.addEventListener("click", async () => { d.close(); await apri(r.pratica_id, "AN"); });
+  document.body.append(d); d.showModal(); apriNuova.focus();
+}
 /* Elimina la pratica (11/12/2026, privacy): definitiva, solo da qui (non da Claude). Si conferma riscrivendo il titolo; il server
    rifiuta se c'e' un invio non concluso e fa prima una copia di sicurezza dell'archivio (eliminazione.py). */
 async function eliminaPratica() {
@@ -769,6 +861,10 @@ function menuOperazioni(q) {
   if (q.vista === "tabella") voci.push(["Sposta su la riga selezionata", "Alt+↑", () => spostaRiga(q, -1)], ["Sposta giù la riga selezionata", "Alt+↓", () => spostaRiga(q, 1)]);
   if (q.coll === "beni" || q.coll === "devoluzioni") voci.push(["Agevolazioni guidate…", "", agevolazioniGuidate]);
   voci.push(["Cronologia delle modifiche", "", apriCronologia], ["Duplica la pratica…", "", duplicaPratica]);
+  // 0.6: sostitutiva e archiviazione anche da qui (e da «File e invio», sezione «Dopo la presentazione»)
+  voci.push(["Prepara la dichiarazione sostitutiva…", "", preparaSostitutiva], archiviataIl(S.P.pratica_id)
+    ? ["Riporta fra le pratiche attive", "", () => archiviaPratica(S.P.pratica_id, false, S.P.titolo)]
+    : ["Archivia la pratica", "", () => archiviaPratica(S.P.pratica_id, true, S.P.titolo)]);
   voci.push(["Elimina la riga selezionata", "", () => eliminaRigaSelezionata(q)]);
   voci.push(["Elimina la pratica…", "", eliminaPratica, "pericolo separa"]);
   const d = h("details", { class: "operazioni" }, h("summary", { class: "gh" }, "Operazioni"));

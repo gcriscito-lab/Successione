@@ -1,5 +1,18 @@
 # Stato dei lavori (aggiornato 2026-12-12)
 
+## Pulsanti archivia e sostitutiva (2026-12-12, ramo `pulsanti-archivia-sostitutiva` da `v0.6.0`)
+- Solo interfaccia: nessun cambiamento a server, regole (`VERSIONE_REGOLE` invariata), archivio o file telematico.
+- `home.js`: filtro «Archiviate»; le archiviate escono da «Tutte» e dagli altri filtri e conteggi, salvo ricerca con testo in
+  «Tutte»; ordinate in fondo; riga con «Archiviata il …» e «Riporta fra le pratiche attive»; «Archivia» accanto a «Nessuna»
+  per le completate. Lo stato «archiviata» viene da `/api/pratiche` (`Servizio.elenca`), non dal cruscotto (che resta in
+  cache per 5 s).
+- `quadri.js`: `archiviaPratica` (`POST P/archivia`), `preparaSostitutiva` (`POST P/sostitutiva`) e `riepilogoSostitutiva`
+  (compilati con fonte, da compilare con motivo, riferimenti di invio/ricevute/EF18bis, allegati copiati); voci nel menu
+  «Operazioni». `ispettore.js`: sezione «Dopo la presentazione» in «File e invio». `app.css`: righe archiviate e finestra.
+- Prova: `tests/e2e/gui_archivia_sostitutiva.js` (aggiunta a `esegui_tutti.py`), dati sintetici, senza invio.
+- Da collaudare: sostitutiva da una pratica realmente registrata e trasmessa (righi EF6/EF12 dal file trasmesso: coperti
+  solo da `tests/test_prepara_sostitutiva.py`).
+
 ## Versione 0.6.0 (2026-12-12, ramo `rilascio-0.6.0`)
 - Unisce: lato server della 0.6 (`474bcb3` stato salvato della pagina iniziale e archiviazione, `a518e0f` sostitutiva
   preparata dal server, `133dfac` finestra minima e documenti, `bd010e0` correzioni dalla revisione indipendente), invio con

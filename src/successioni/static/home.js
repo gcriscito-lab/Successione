@@ -6,18 +6,22 @@
    sinistra, elenco, «Prossime azioni») con due modi diversi di dire la scadenza. */
 const HOME = { filtro: "tutte", ordine: "urgenza", cerca: "" };
 const FILTRI_HOME = { tutte: "Tutte", lavorare: "Da lavorare", vicine: "In scadenza (60 giorni)", superate: "Termine superato",
-  senza_data: "Senza data del decesso", completate: "Completate" };
+  senza_data: "Senza data del decesso", completate: "Completate", archiviate: "Archiviate" };
 let CRUSCOTTO = null;   // ultimo stato delle pratiche calcolato dal server: { tappe, mappa: pratica_id -> stato }
 function voceHome(p) {
   const st = CRUSCOTTO && CRUSCOTTO.mappa.get(p.id), tl = terminePresentazione(p.data_decesso);
   // il termine del server tiene conto della decorrenza indicata nel frontespizio; finche' non arriva vale quello dal decesso
   const termine = st && st.termine ? st.termine : tl ? { data: isoData(tl.data), giorni: tl.giorni, base: "decesso" } : null;
-  return { ...p, termine, stato: st || null, completata: !!(st && st.completata) };
+  // «archiviata» (0.6): data in cui la pratica e' stata messa da parte, dall'elenco del server (/api/pratiche)
+  return { ...p, termine, stato: st || null, completata: !!(st && st.completata), archiviata: p.archiviata || null };
 }
 function filtraHome(voci, filtro, cerca) {
   const c = String(cerca || "").trim().toLowerCase();
   return voci.filter(v => {
     if (c && !(String(v.titolo || "") + " " + String((v.stato && v.stato.cerca) || "")).toLowerCase().includes(c)) return false;
+    // 0.6: le archiviate stanno solo nel loro filtro; con «Tutte» e un testo cercato compaiono anche loro (segnate «Archiviata»)
+    if (filtro === "archiviate") return !!v.archiviata;
+    if (v.archiviata) return filtro === "tutte" && !!c;
     const t = v.termine;
     return filtro === "lavorare" ? !!v.stato && !v.completata : filtro === "completate" ? v.completata
       : filtro === "vicine" ? !v.completata && !!t && t.giorni >= 0 && t.giorni <= 60
@@ -28,17 +32,19 @@ function filtraHome(voci, filtro, cerca) {
 function ordinaHome(voci, ordine) {
   if (ordine === "recenti") return voci;   // ordine del server: ultima modifica prima
   if (ordine === "nome") return [...voci].sort((a, b) => String(a.titolo).localeCompare(String(b.titolo), "it"));
-  // urgenza: prima da lavorare, poi completate; dentro, il termine piu' vicino (senza data in fondo)
-  return [...voci].sort((a, b) => (a.completata - b.completata) || ((a.termine ? a.termine.giorni : 1e6) - (b.termine ? b.termine.giorni : 1e6)));
+  // urgenza: prima da lavorare, poi completate, in fondo le archiviate; dentro, il termine piu' vicino (senza data in fondo)
+  return [...voci].sort((a, b) => (!!a.archiviata - !!b.archiviata) || (a.completata - b.completata) || ((a.termine ? a.termine.giorni : 1e6) - (b.termine ? b.termine.giorni : 1e6)));
 }
 function riepilogoHome(voci) {
-  const n = voci.length, parti = [n + (n === 1 ? " pratica" : " pratiche")];
   const conta = f => filtraHome(voci, f, "").length;
+  const n = conta("tutte"), parti = [n + (n === 1 ? " pratica" : " pratiche")];
   if (CRUSCOTTO) { const l = conta("lavorare"); parti.push(l + " da lavorare"); }
   const vic = conta("vicine"), sup = conta("superate"), sd = conta("senza_data");
   if (vic) parti.push(vic + " in scadenza nei prossimi 60 giorni");
   if (sup) parti.push(sup + " con termine superato");
   if (sd) parti.push(sd + " senza data del decesso");
+  const arc = conta("archiviate");
+  if (arc) parti.push(arc + (arc === 1 ? " archiviata" : " archiviate"));
   return parti.join(" · ");
 }
 const titoloTermine = t => "Termine del " + dataIt(t.data) + (t.base === "decorrenza" ? ", dalla decorrenza del " + dataIt(t.dal) : ", dalla data del decesso");
@@ -67,9 +73,15 @@ function cellaAvanzamento(v) {
     h("span", { class: "tappa-nome" + (corrente && stati[corrente.id] === "problema" ? " er" : "") }, descr));
 }
 function cellaAzione(v) {
+  // 0.6: una pratica archiviata si riporta fra le altre da qui; una completata si archivia da qui (o da «File e invio»)
+  if (v.archiviata) return h("td", { class: "c-azione" }, h("button", { type: "button", class: "lk-azione azione-archivio",
+    onclick: ev => { ev.stopPropagation(); archiviaPratica(v.id, false, v.titolo); } }, h("span", { class: "testo-azione" }, "Riporta fra le pratiche attive")));
   if (!v.stato) return h("td", { class: "c-azione mut" }, "…");
   const a = v.stato.azione;
-  if (!a || v.completata) return h("td", { class: "c-azione mut" }, v.completata ? "Nessuna" : "");
+  if (v.completata) return h("td", { class: "c-azione" }, h("span", { class: "mut" }, "Nessuna"), " ",
+    h("button", { type: "button", class: "lk azione-archivio", title: "Mette da parte la pratica: resta nel filtro «Archiviate» e si può riprendere quando serve",
+      onclick: ev => { ev.stopPropagation(); archiviaPratica(v.id, true, v.titolo); } }, "Archivia"));
+  if (!a) return h("td", { class: "c-azione mut" }, "");
   return h("td", { class: "c-azione" }, h("button", { type: "button", class: "lk-azione" + (a.livello === "problema" ? " problema" : ""),
     onclick: ev => { ev.stopPropagation(); vaiAllAzione(v.stato); } },
     a.livello === "problema" ? h("span", { class: "segno-problema" }, "Da correggere") : null, h("span", { class: "testo-azione" }, testoAzione(a))));
@@ -79,8 +91,9 @@ function titoloHome(t) {
   return m ? [h("span", { class: "tit" }, m[1]), h("span", { class: "cf-tit" }, m[2].toUpperCase())] : [h("span", { class: "tit" }, t)];
 }
 function rigaHome(v) {
-  const dec = v.data_decesso ? "Decesso " + dataIt(v.data_decesso) : "Data del decesso da indicare";
-  return h("tr", { class: v.completata ? "completata" : null, "data-pratica": v.id },
+  const dec = (v.data_decesso ? "Decesso " + dataIt(v.data_decesso) : "Data del decesso da indicare")
+    + (v.archiviata ? " · Archiviata il " + dataIt(String(v.archiviata).slice(0, 10)) : "");
+  return h("tr", { class: [v.completata ? "completata" : "", v.archiviata ? "archiviata" : ""].join(" ").trim() || null, "data-pratica": v.id },
     h("td", { class: "c-pratica" }, h("button", { type: "button", class: "apri-pratica", onclick: () => apri(v.id), title: "Apri la pratica" },
       ...titoloHome(v.titolo), h("span", { class: "dett" }, dec))),
     cellaTermine(v), cellaAvanzamento(v), cellaAzione(v));
