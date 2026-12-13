@@ -252,6 +252,8 @@ def assembla(uscita: Path, embed_zip: Path, cfg: dict, cache_wheel: Path | None,
     for n in DOCUMENTI:
         if (RADICE / "docs" / n).exists():
             shutil.copy2(RADICE / "docs" / n, uscita / "docs" / n)
+    testo_licenze, _ = licenze_terzi(sp, cfg)
+    (uscita / "docs" / FILE_LICENZE).write_bytes(testo_licenze.encode("utf-8"))
     manifest = {
         "prodotto": "Successioni", "versione": versione_progetto(), "costruito": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
         "costruito_su": sys.platform, "git": stato_git(),
@@ -268,6 +270,60 @@ def assembla(uscita: Path, embed_zip: Path, cfg: dict, cache_wheel: Path | None,
     manifest["bytes_totali"] = sum(f["bytes"] for f in file_elenco)
     (uscita / "MANIFEST.json").write_text(json.dumps(manifest, indent=1, ensure_ascii=False), encoding="utf-8")
     return manifest
+
+
+#: componenti esterni NON inclusi nel pacchetto: li installa lo studio, il programma li chiama come programmi a parte
+ESTERNI_NON_INCLUSI = (
+    ("Ghostscript", "AGPL-3.0 oppure licenza commerciale di Artifex", "conversione PDF/A"),
+    ("veraPDF", "GPL-3.0-or-later oppure MPL-2.0", "verifica PDF/A"),
+    ("Tesseract OCR", "Apache-2.0", "lettura del testo dei documenti scansionati"),
+    ("Java e componenti di controllo dell'Agenzia delle Entrate", "secondo la distribuzione installata e le condizioni "
+     "dell'Agenzia", "controllo ufficiale del file"),
+)
+FILE_LICENZE = "LICENZE_TERZI.txt"
+
+
+def _licenza_dichiarata(meta) -> str:
+    """Licenza come la dichiara il pacchetto: License-Expression, poi i classificatori, poi la prima riga di License."""
+    if meta.get("License-Expression"):
+        return meta["License-Expression"].strip()
+    cl = [c.split("::")[-1].strip() for c in meta.get_all("Classifier") or [] if c.startswith("License ::")]
+    if cl:
+        return "; ".join(dict.fromkeys(cl))
+    testo = (meta.get("License") or "").strip()
+    prima = testo.splitlines()[0].strip() if testo else ""
+    return prima[:120] if prima and prima.upper() != "UNKNOWN" else "non dichiarata nei metadati: vedere i file indicati"
+
+
+def licenze_terzi(sp: Path, cfg: dict) -> tuple[str, list[dict]]:
+    """Elenco delle licenze dei componenti inclusi, ricavato dai metadati delle librerie installate nel pacchetto.
+
+    Non interpreta le licenze: riporta cio' che ogni libreria dichiara e dove si trova il testo completo nel pacchetto.
+    """
+    voci = []
+    for d in sorted(sp.glob("*.dist-info"), key=lambda x: x.name.lower()):
+        meta_p = d / "METADATA"
+        if not meta_p.exists():
+            continue
+        meta = email.parser.Parser().parsestr(meta_p.read_text(encoding="utf-8", errors="replace"))
+        testi = sorted(f.relative_to(sp.parent.parent.parent).as_posix() for f in d.rglob("*")
+                       if f.is_file() and re.match(r"(?i)^(licen[cs]e|copying|notice|authors)", f.name))
+        voci.append({"nome": meta.get("Name", d.name.split("-")[0]), "versione": meta.get("Version", ""),
+                     "licenza": _licenza_dichiarata(meta), "testi": testi})
+    righe = ["Successioni - licenze dei componenti di terzi",
+             "Generato da packaging/costruisci_pacchetto.py dai metadati delle librerie incluse. Riporta la licenza",
+             "dichiarata da ogni componente; il testo completo e' nei file indicati. Non e' un parere legale.", "",
+             "1. Inclusi nel pacchetto", "",
+             f"Python {cfg['python']['versione']} (distribuzione incorporata per Windows) - PSF-2.0 - python/LICENSE.txt",
+             "Caratteri Atkinson Hyperlegible - OFL-1.1 - app/src/successioni/static/OFL-*.txt", ""]
+    for v in voci:
+        righe.append(f"{v['nome']} {v['versione']} - {v['licenza']}")
+        for t in v["testi"]:
+            righe.append(f"    {t}")
+    righe += ["", "2. NON inclusi (installati a parte dallo studio, chiamati come programmi esterni)", ""]
+    for nome, lic, uso in ESTERNI_NON_INCLUSI:
+        righe.append(f"{nome} - {lic} - {uso}")
+    return "\r\n".join(righe) + "\r\n", voci
 
 
 def comprimi(cartella: Path) -> Path:
@@ -319,6 +375,11 @@ def verifica(cartella: Path, con_wheel: bool = True) -> list[str]:
         for w in man.get("wheel", []):
             if normalizza(w["nome"]) not in installati:
                 problemi.append(f"wheel del lock non installata: {w['nome']}")
+        lic = cartella / "docs" / FILE_LICENZE
+        elenco = {normalizza(r.split(" ")[0]) for r in lic.read_text(encoding="utf-8").splitlines()} if lic.exists() else set()
+        for w in man.get("wheel", []):
+            if normalizza(w["nome"]) not in elenco:
+                problemi.append(f"licenza non elencata in docs/{FILE_LICENZE}: {w['nome']}")
     app = cartella / "app"
     for n in ("src/successioni/cli.py", "src/successioni/mcp_server.py", "src/successioni/static/index.html",
               "src/successioni/static/app.js", "src/successioni/static/app.css", *SCRIPT_APP, *FILE_APP):
