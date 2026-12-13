@@ -23,7 +23,8 @@ async function run(page, url = "http://127.0.0.1:8813/?t=t0k") {
 
   // scadenza accanto al titolo: dal server (/termine), circa dieci mesi dopo
   await page.waitForFunction(() => !document.getElementById("terminePratica").hidden);
-  assert.match(await page.textContent("#terminePratica"), /^Presentare entro \d\d\/\d\d\/\d{4} · tra \d+ giorni$/);
+  assert.match(await page.textContent("#terminePratica"), /^Entro il \d\d\/\d\d\/\d{4} · \d+ gg$/);   // G3: testo breve
+  assert.match(await page.getAttribute("#terminePratica", "title"), /^Presentare entro \d\d\/\d\d\/\d{4} · tra \d+ giorni\./);
 
   // griglia: usufrutto e nuda proprieta' della casa su due righe, il terreno senza devoluzioni una volta
   await page.click(".seg-vista >> text=Griglia delle quote");

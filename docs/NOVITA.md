@@ -1,5 +1,24 @@
 Novità del programma (le più recenti in alto)
 
+13 dicembre 2026 — schermate della 0.6 (dopo la 0.6.0, non ancora in un pacchetto)
+- Pagina iniziale: in fondo a ogni riga il menu «Azioni» con «Duplica la pratica…» ed «Elimina la pratica…», senza aprire
+  la pratica. La copia resta nell'elenco; per eliminare si scrive il titolo, come dal menu della pratica.
+- Dati generali: nuovo gruppo con le caselle del frontespizio legge straniera, eventi eccezionali, data dell'opzione
+  art. 24-bis, beneficio d'inventario e residenza estera del defunto. Si apre da solo se una è già compilata.
+- Testi corretti sulla sostitutiva: il codice 3 è gestito (il file contiene il frontespizio e il quadro EG); la scheda non dice
+  più che i dati della dichiarazione precedente non si possono gestire.
+- Pannello della riga: il titolo con «Chiudi» resta in alto e «Salva»/«Elimina riga» restano in basso mentre si scorrono i
+  campi. Un'etichetta che non sta sulla sua riga passa alla forma breve («Cod. amm.», «Data visura») invece di finire con
+  «…»; il nome intero resta nel suggerimento. Gli importi si leggono con i separatori («126.000», «1.000,00»), anche nella
+  formula del valore catastale. Correggendo una cifra i separatori spariscono («126.000» meno uno zero dà «12600», non
+  «126.00»); uscendo dal campo tornano.
+- Quadri degli immobili: titolo breve («Terreni», «Fabbricati», «Terreni tavolari», «Fabbricati tavolari») con il nome
+  ufficiale sotto.
+- Scadenza accanto al nome della pratica più breve («Entro il 10/03/2027 · 87 gg»); la frase intera è nel suggerimento.
+- Barra di stato: i punti da sistemare per il file sono in rosso con il segno «!», distinti dalle modifiche non salvate e
+  dagli avvisi.
+- Griglia delle quote: a 1366 punti di larghezza la colonna «Esito» resta visibile senza scorrere.
+
 12 dicembre 2026 — pulsanti per archiviare e per la dichiarazione sostitutiva (dopo la 0.6.0, non ancora in un pacchetto)
 - Archiviare una pratica: in «File e invio», nuova sezione «Dopo la presentazione», pulsante «Archivia la pratica» (anche
   nel menu «Operazioni» dei quadri e, per le pratiche completate, accanto a «Nessuna» nella pagina iniziale). La pratica esce
@@ -10,7 +29,7 @@ Novità del programma (le più recenti in alto)
   «Operazioni». Si sceglie il codice (1, 2, 3 o «lo scelgo dopo») e il titolo; si crea una NUOVA pratica, quella di partenza
   non cambia. Alla fine una finestra elenca cosa il programma ha compilato e da dove l'ha preso, cosa resta da compilare o
   verificare e perché, i riferimenti dell'invio e delle ricevute, quanti allegati ha copiato; poi «Apri la nuova pratica».
-- Limite: con il codice 3 (sola documentazione) il programma non calcola le imposte e non genera il file, come prima.
+- Con il codice 3 (sola documentazione) il file contiene solo il frontespizio e il quadro EG; non si calcolano imposte, come prima.
 - Da collaudare: sostitutiva preparata da una pratica realmente registrata e inviata (provata solo con dati di fantasia e
   senza invio).
 

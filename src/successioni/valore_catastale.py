@@ -64,6 +64,12 @@ FONTE_PRIMA_CASA_DA = ("Succ_FASCICOLO_I_Nov_23.pdf pp. PDF 31-32, «Diritto di 
                        "l'agevolazione si estende alle quote degli altri beneficiari della sezione devoluzione")
 
 
+def _it(d) -> str:
+    """Numero scritto all'italiana nella formula (G9, 13/12/2026): «1000.00» -> «1.000,00», «126000» -> «126.000»."""
+    s = format(d, ",f") if isinstance(d, Decimal) else f"{d:,}"
+    return s.replace(",", "§").replace(".", ",").replace("§", ".")
+
+
 def _num(v):
     if v in (None, "") or V.e_stato(v):
         return None
@@ -158,7 +164,7 @@ def calcola(dati: dict, b: dict) -> dict:
             out["motivo"] = "manca il reddito dominicale"
             return out
         base = rd * RIV_DOMINICALE * MOLT_TERRENI
-        formula = f"reddito dominicale {rd} × 1,25 × 90 × quota {q.numerator}/{q.denominator}"
+        formula = f"reddito dominicale {_it(rd)} × 1,25 × 90 × quota {q.numerator}/{q.denominator}"
         out["fonti"] = [FONTE_RIVALUTAZIONE, FONTE_MOLTIPLICATORI + " (lettera a)"]
         if not tip:
             out["avviso"] = "vale solo se il terreno non e' edificabile: indicare la tipologia del terreno"
@@ -183,11 +189,11 @@ def calcola(dati: dict, b: dict) -> dict:
             out["motivo"] = voce
             return out
         base = rendita * RIV_RENDITA * molt
-        formula = f"rendita {rendita} × 1,05 × {str(molt).replace('.', ',')} ({voce}) × quota {q.numerator}/{q.denominator}"
+        formula = f"rendita {_it(rendita)} × 1,05 × {str(molt).replace('.', ',')} ({voce}) × quota {q.numerator}/{q.denominator}"
         out["fonti"] = [FONTE_RIVALUTAZIONE, FONTE_MOLTIPLICATORI] + ([FONTE_PRIMA_CASA] if prima else []) + (
             [FONTE_PRIMA_CASA_DA] if prima_da else []) + ([FONTE_PERTINENZA] if pert else [])
     valore = (base * Decimal(q.numerator) / Decimal(q.denominator)).quantize(Decimal("1"), rounding=ROUND_CEILING)
-    out.update(calcolabile=True, valore=str(valore), formula=formula + f" = {valore} euro (arrotondato per eccesso)",
+    out.update(calcolabile=True, valore=str(valore), formula=formula + f" = {_it(valore)} euro (arrotondato per eccesso)",
                inferiore=dich is not None and dich < valore)
     return out
 

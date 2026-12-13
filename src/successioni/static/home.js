@@ -96,8 +96,22 @@ function rigaHome(v) {
   return h("tr", { class: [v.completata ? "completata" : "", v.archiviata ? "archiviata" : ""].join(" ").trim() || null, "data-pratica": v.id },
     h("td", { class: "c-pratica" }, h("button", { type: "button", class: "apri-pratica", onclick: () => apri(v.id), title: "Apri la pratica" },
       ...titoloHome(v.titolo), h("span", { class: "dett" }, dec))),
-    cellaTermine(v), cellaAvanzamento(v), cellaAzione(v));
+    cellaTermine(v), cellaAvanzamento(v), cellaAzione(v), cellaMenu(v));
 }
+/* F12 (13/12/2026): Duplica ed Elimina dalla riga, senza aprire la pratica. Stesse finestre del menu «Operazioni»
+   (quadri.js: duplicaPratica, eliminaPratica con il titolo da riscrivere). */
+function cellaMenu(v) {
+  const d = h("details", { class: "operazioni menu-riga" }, h("summary", { class: "gh", title: "Altre azioni sulla pratica «" + v.titolo + "»",
+    "aria-label": "Altre azioni sulla pratica " + v.titolo }, "Azioni"));
+  const voci = [["Duplica la pratica…", "", () => duplicaPratica({ id: v.id, titolo: v.titolo })],
+    ["Elimina la pratica…", "pericolo separa", () => eliminaPratica({ id: v.id, titolo: v.titolo })]];
+  d.append(h("div", { class: "menu-op", role: "group", "aria-label": "Azioni sulla pratica " + v.titolo },
+    voci.map(([t, cl, fn]) => h("button", { type: "button", class: cl, onclick: ev => { ev.stopPropagation(); d.open = false; fn(); } }, t))));
+  d.addEventListener("keydown", ev => { if (ev.key === "Escape" && d.open) { ev.preventDefault(); d.open = false; d.querySelector("summary").focus(); } });
+  return h("td", { class: "c-menu" }, d);
+}
+// un solo menu delle righe aperto alla volta; un clic fuori lo chiude
+document.addEventListener("click", ev => { for (const m of document.querySelectorAll("details.menu-riga[open]")) if (!m.contains(ev.target)) m.open = false; });
 function filtriHome(box) {
   let f = $("#homeFiltri");
   if (!f) {
@@ -131,9 +145,9 @@ function renderHome() {
   }
   const righe = ordinaHome(filtraHome(voci, HOME.filtro, HOME.cerca), HOME.ordine);
   box.replaceChildren(righe.length ? h("table", { class: "tab-pratiche" },
-    h("colgroup", {}, h("col", { class: "k-pratica" }), h("col", { class: "k-termine" }), h("col", { class: "k-avanz" }), h("col", { class: "k-azione" })),
+    h("colgroup", {}, h("col", { class: "k-pratica" }), h("col", { class: "k-termine" }), h("col", { class: "k-avanz" }), h("col", { class: "k-azione" }), h("col", { class: "k-menu" })),
     h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "Pratica"), h("th", { scope: "col", title: "Dodici mesi dal decesso o dalla decorrenza" }, "Termine"),
-      h("th", { scope: "col" }, "Avanzamento"), h("th", { scope: "col" }, "Prossima azione"))),
+      h("th", { scope: "col" }, "Avanzamento"), h("th", { scope: "col" }, "Prossima azione"), h("th", { scope: "col", "aria-label": "Altre azioni" }))),
     h("tbody", {}, righe.map(rigaHome))) : h("p", { class: "mut nessuna" }, "Nessuna pratica corrisponde al filtro."));
   statoHome();
   caricaCruscotto();
@@ -232,8 +246,10 @@ async function mostraTerminePratica() {
   el.hidden = !t; if (!t) return;
   const gg = t.giorni, gi = n => n + (n === 1 ? " giorno" : " giorni");
   el.className = "termine-pratica pz" + (gg < 0 ? " er" : gg <= 60 ? " am" : "");
-  el.title = titoloTermine(t);
-  el.textContent = "Presentare entro " + dataIt(t.data) + " · " + (gg < 0 ? "scaduto da " + gi(-gg) : gg === 0 ? "scade oggi" : "tra " + gi(gg));
+  // G3 (13/12/2026): testo breve, perche' il nome della pratica accanto non venga tagliato; la frase intera e' nel suggerimento
+  el.title = "Presentare entro " + dataIt(t.data) + " · " + (gg < 0 ? "scaduto da " + gi(-gg) : gg === 0 ? "scade oggi" : "tra " + gi(gg))
+    + ". " + titoloTermine(t) + ".";
+  el.textContent = gg < 0 ? "Termine scaduto da " + gi(-gg) : gg === 0 ? "Scade oggi" : "Entro il " + dataIt(t.data) + " · " + gg + " gg";
   if (window.compattaBarra) window.compattaBarra();
 }
 function render() {
@@ -287,10 +303,11 @@ function renderSb() {
     S.salvata ? h("span", { class: "ok" }, "Salvata alle " + S.salvata) : null,
     nMod() ? h("span", { class: "am" }, nMod() + (nMod() === 1 ? " modifica non salvata" : " modifiche non salvate")) : null,
     n ? h("button", { onclick: aiControlli }, n + (n === 1 ? " rilievo" : " rilievi")) : null,
-    pf ? h("button", { class: "am", onclick: aiControlli, title: "Cose da sistemare prima di generare il file" }, pf + (pf === 1 ? " punto" : " punti") + " da sistemare per il file") : null,
+    // G6 (13/12/2026): cio' che blocca il file e' in rosso, con un segno proprio: non si confonde con «non salvate» e gli avvisi (ambra)
+    pf ? h("button", { class: "blocco-file", id: "sbBlocchi", onclick: aiControlli, title: "Cose da sistemare prima di generare il file: aprono i Controlli" }, pf + (pf === 1 ? " punto" : " punti") + " da sistemare per il file") : null,
     !n && !pf ? h("span", {}, "Nessun rilievo") : null,
     (S.Q.avvisi || []).length ? h("button", { class: "am", onclick: vaiControlli }, S.Q.avvisi.length + (S.Q.avvisi.length === 1 ? " avviso" : " avvisi")) : null,
-    h("span", {}, S.Q.finalizzabile ? "File generato e aggiornato" : (S.Q.blocchi_finalizzazione || []).length ? "File da generare" : "Non finalizzabile")].filter(Boolean));
+    h("span", { class: pf ? "er" : null }, S.Q.finalizzabile ? "File generato e aggiornato" : (S.Q.blocchi_finalizzazione || []).length ? "File da generare" : "Non finalizzabile")].filter(Boolean));
 }
 function chiudiErroreVecchio() { const m = $("#msg"); if (m && !m.hidden && m.className === "e") msg(""); }
 function vaiFile() { if (!S.P) return; chiudiErroreVecchio(); S.sel = 'FILE'; S.riga = null; S.tab = 'dati'; $('#vista').scrollTop = 0; render(); }

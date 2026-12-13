@@ -1,5 +1,19 @@
 # Stato dei lavori (aggiornato 2026-12-12)
 
+## Schermate della 0.6 (2026-12-13, ramo `schermate-0.6` da `af832fa`)
+
+- F12 menu «Azioni» sulla riga della pagina iniziale (`home.js` `cellaMenu`, `quadri.js` `duplicaPratica`/`eliminaPratica` con
+  `{id, titolo}`); F1 gruppo `#casiFrontespizio` in Dati generali; F7a testi sul codice 3 (`frontespizio.js`, `procedura.js`,
+  `quadri.js` `#sostNota3`, NOVITA).
+- G1 intestazione e comandi del pannello fissi (`.ins > .ins-testa`, `.ins > .az`, `position:sticky`); G2 titolo breve EB/EC/EL/EM;
+  G3 scadenza breve; G6 `#sbBlocchi` rosso; G8 griglia quote fino a 1440 px; G9 separatori negli importi del pannello e nella
+  formula di `valore_catastale.py` (`_it`); `app.js` `separatoriImporto` toglie i separatori alla prima modifica parziale
+  (beforeinput, cursore conservato) e li rimette all'uscita; G10 etichette lunghe in forma breve se non stanno sulla riga (`ispettore.js` `etichetteBrevi`, la regola B04 «una
+  riga» resta).
+- Non fatti (non approvati): G4, G5, G7.
+- Prove: `tests/e2e/gui_schermate_06.js` (dati sintetici, aggiunta a `esegui_tutti.py`). Solo interfaccia locale: nessun controllo
+  o invio ufficiale.
+
 ## Pulsanti archivia e sostitutiva (2026-12-12, ramo `pulsanti-archivia-sostitutiva` da `v0.6.0`)
 - Solo interfaccia: nessun cambiamento a server, regole (`VERSIONE_REGOLE` invariata), archivio o file telematico.
 - `home.js`: filtro «Archiviate»; le archiviate escono da «Tutte» e dagli altri filtri e conteggi, salvo ricerca con testo in
