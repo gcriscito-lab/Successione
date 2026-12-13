@@ -112,6 +112,21 @@ function cellaMenu(v) {
 }
 // un solo menu delle righe aperto alla volta; un clic fuori lo chiude
 document.addEventListener("click", ev => { for (const m of document.querySelectorAll("details.menu-riga[open]")) if (!m.contains(ev.target)) m.open = false; });
+/* Il ridisegno dell'elenco (risposta di /api/cruscotto dopo un Duplica, un'eliminazione o il primo caricamento) ricrea le righe:
+   senza questo il menu «Azioni» aperto in quel momento si richiudeva da solo e il cursore usciva dalla riga. */
+function statoMenuRiga(box) {
+  const VOCI = ".menu-riga summary, .menu-riga .menu-op button";
+  const d = box.querySelector("details.menu-riga[open]"), att = box.contains(document.activeElement) ? document.activeElement : null;
+  const tr = (d || att) && (d || att).closest("tr[data-pratica]"), pid = tr ? tr.dataset.pratica : null;
+  const fuoco = att && tr && tr.contains(att) ? (att.matches(VOCI) ? [...tr.querySelectorAll(VOCI)].indexOf(att) : att.matches(".apri-pratica") ? "apri" : null) : null;
+  return { ripristina(nuovo) {
+    const riga = pid && nuovo.querySelector(`tr[data-pratica="${CSS.escape(pid)}"]`); if (!riga) return;
+    const n = riga.querySelector("details.menu-riga"); if (d && n) n.open = true;
+    const el = fuoco === "apri" ? riga.querySelector(".apri-pratica") : typeof fuoco === "number" && fuoco >= 0 ? riga.querySelectorAll(VOCI)[fuoco] : null;
+    if (el) el.focus({ preventScroll: true });
+  } };
+}
+
 function filtriHome(box) {
   let f = $("#homeFiltri");
   if (!f) {
@@ -144,11 +159,13 @@ function renderHome() {
       onclick: () => { HOME.filtro = k; renderHome(); } }, nome, h("span", { class: "n" }, String(n))));
   }
   const righe = ordinaHome(filtraHome(voci, HOME.filtro, HOME.cerca), HOME.ordine);
+  const menu = statoMenuRiga(box);   // F12: l'elenco si ridisegna anche da solo (stato dal server): un menu «Azioni» aperto resta aperto
   box.replaceChildren(righe.length ? h("table", { class: "tab-pratiche" },
     h("colgroup", {}, h("col", { class: "k-pratica" }), h("col", { class: "k-termine" }), h("col", { class: "k-avanz" }), h("col", { class: "k-azione" }), h("col", { class: "k-menu" })),
     h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "Pratica"), h("th", { scope: "col", title: "Dodici mesi dal decesso o dalla decorrenza" }, "Termine"),
       h("th", { scope: "col" }, "Avanzamento"), h("th", { scope: "col" }, "Prossima azione"), h("th", { scope: "col", "aria-label": "Altre azioni" }))),
     h("tbody", {}, righe.map(rigaHome))) : h("p", { class: "mut nessuna" }, "Nessuna pratica corrisponde al filtro."));
+  menu.ripristina(box);
   statoHome();
   caricaCruscotto();
 }
