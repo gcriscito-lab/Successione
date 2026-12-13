@@ -1,5 +1,23 @@
 Novità del programma (le più recenti in alto)
 
+13 dicembre 2026 — versione 0.6.1
+Contiene le due voci qui sotto (schermate della 0.6; pulsanti per archiviare e per la dichiarazione sostitutiva) e quanto
+elencato in questa voce. Imposte, regole di calcolo e file telematico non cambiano: la data delle regole resta l'11 dicembre
+2026. L'archivio resta nel formato della 0.6.0: nessuna conversione all'apertura.
+
+Per aggiornare dalla 0.6.0: Installa.cmd dal nuovo pacchetto. Prima di sostituire il programma fa una copia di sicurezza
+dell'archivio; pratiche, impostazioni e configurazione restano.
+
+Anche in questa versione
+- Nel pacchetto, cartella docs: «LIMITI_NOTI.md» (che cosa il programma non fa ancora e quali prove mancano), «NOVITA.md»
+  (questa pagina) e «LICENZE_TERZI.txt» (licenze dei componenti inclusi e dei programmi da installare a parte).
+- Prove nuove, senza cambiare il programma: dichiarazione sostitutiva con un documento convertito in PDF/A; pagina iniziale
+  aperta mentre lo stato delle pratiche si sta ancora calcolando all'avvio; ripristino di una copia di sicurezza fatta
+  dalla 0.5.0.
+
+Limiti aperti
+- Restano quelli della versione 0.6.0 (vedi anche «LIMITI_NOTI.md»).
+
 13 dicembre 2026 — schermate della 0.6 (dopo la 0.6.0, non ancora in un pacchetto)
 - Pagina iniziale: in fondo a ogni riga il menu «Azioni» con «Duplica la pratica…» ed «Elimina la pratica…», senza aprire
   la pratica. La copia resta nell'elenco; per eliminare si scrive il titolo, come dal menu della pratica.

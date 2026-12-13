@@ -1,4 +1,11 @@
-# Stato dei lavori (aggiornato 2026-12-12)
+# Stato dei lavori (aggiornato 2026-12-13)
+
+## Versione 0.6.1 (2026-12-13, ramo `rilascio-0.6.1`)
+- Unisce: `pulsanti-archivia-sostitutiva` (af832fa pulsanti, defa778 prove mancanti e `LIMITI_NOTI.md`), 8d8a351 elenco
+  delle licenze nel pacchetto (`docs/LICENZE_TERZI.txt` da `licenze_terzi()` in `packaging/costruisci_pacchetto.py`,
+  controllato da `verifica`), `schermate-0.6` (e21ab76).
+- Regole: `VERSIONE_REGOLE` invariata (2026-12-11). Archivio: `SCHEMA_VERSIONE = 2` invariato.
+- Dopo la 0.6.1: Riconciliazione (ramo `riconciliazione`, schema 3) come 0.7, da riallineare sopra questo ramo.
 
 ## Schermate della 0.6 (2026-12-13, ramo `schermate-0.6` da `af832fa`)
 
