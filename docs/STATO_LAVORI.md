@@ -12,6 +12,20 @@
 - Prova: `tests/e2e/gui_archivia_sostitutiva.js` (aggiunta a `esegui_tutti.py`), dati sintetici, senza invio.
 - Da collaudare: sostitutiva da una pratica realmente registrata e trasmessa (righi EF6/EF12 dal file trasmesso: coperti
   solo da `tests/test_prepara_sostitutiva.py`).
+- Prove mancanti della revisione 0.6 (13/12/2026), solo prove, nessun codice cambiato:
+  - `tests/test_sostitutiva_derivati.py`: sostitutiva con un derivato (`origine_id` verso l'originale copiato, rigo EG sul
+    derivato copiato, file condivisi, eliminazioni indipendenti); anche con PDF/A vero se c'e' Ghostscript.
+  - `tests/test_cruscotto_blocco.py`: la pagina iniziale aspetta il calcolo all'avvio (`cruscotto._blocco`) e non lo rifa';
+    un errore all'avvio libera il lucchetto; stesso lucchetto per la stessa cartella scritta in modi diversi. Controprova:
+    senza lucchetto la prima prova fallisce.
+  - `tests/test_ripristino_copia_050.py` con `tests/fixture_copia_050/`: copia di sicurezza fatta dal codice VERO della
+    0.5.0 (`genera_con_050.py`, dati sintetici, originale + derivato PDF/A, un'esportazione), ripristinata con
+    `successioni ripristina` in un processo a parte; poi la 0.6 ci lavora (pagina iniziale, archiviazione, documenti di
+    lavoro, sostitutiva, nuova copia). Anche: cartella con dati rifiutata, copia alterata rifiutata, ripristino mentre la
+    0.6 e' aperta sulla cartella vuota (visto senza riavvio). `.gitattributes`: la copia resta byte per byte.
+  - Esito 13/12/2026: pytest completo 2348 passate, 3 saltate (finestra vera, pacchetto costruito), nessuna fallita.
+- `docs/LIMITI_NOTI.md`: cosa il programma non fa ancora, per chi lo valuta prima dell'acquisto (riassunto della matrice di
+  copertura, nessuna regola nuova); copiato nel pacchetto insieme a `NOVITA.md` (`packaging/costruisci_pacchetto.py`).
 
 ## Versione 0.6.0 (2026-12-12, ramo `rilascio-0.6.0`)
 - Unisce: lato server della 0.6 (`474bcb3` stato salvato della pagina iniziale e archiviazione, `a518e0f` sostitutiva

@@ -1,0 +1,10 @@
+{
+ "descrizione": "Copia di sicurezza fatta dalla versione 0.5.0 (etichetta v0.5.0, backup_archivio.crea, motivo «manuale») con dati sintetici; generata il 13/12/2026 con genera_con_050.py.",
+ "versione": "0.5.0",
+ "schema": 1,
+ "nome_originale": "20261213-105818-manuale",
+ "pratiche": ["pr_1730ad334173", "pr_5a2ad7434f00"],
+ "originale": "al_d9a6dcc6b6b4",
+ "derivato": "al_921ffb1e292a",
+ "lavorazioni": "una esportazione (bozza tecnica non generata: dati incompleti)"
+}

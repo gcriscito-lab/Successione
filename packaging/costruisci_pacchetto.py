@@ -41,7 +41,7 @@ FILE_APP = ("successioni.ico",)
 #: file per l'utente nella radice del pacchetto (convertiti in CRLF, solo ASCII)
 FILE_RADICE = ("Successioni.cmd", "Diagnosi.cmd", "Configura-MCP.cmd", "Verifica-backup.cmd", "Installa.cmd", "installa.ps1",
                "Disinstalla.cmd", "disinstalla.ps1", "LEGGIMI.txt")
-DOCUMENTI = ("INSTALLAZIONE_WINDOWS.md", "MANUALE_BREVE.md", "CONFIGURAZIONE_MCP.md")
+DOCUMENTI = ("INSTALLAZIONE_WINDOWS.md", "MANUALE_BREVE.md", "CONFIGURAZIONE_MCP.md", "LIMITI_NOTI.md", "NOVITA.md")
 #: moduli che devono esistere nel pacchetto (import di primo livello del programma)
 MODULI_ATTESI = ("mcp", "lxml", "pypdf", "reportlab", "PIL", "starlette", "uvicorn", "pydantic", "pydantic_core",
                  "anyio", "win32api", "webview", "pythonnet", "clr_loader", "proxy_tools", "bottle")
