@@ -1,5 +1,30 @@
 Novità del programma (le più recenti in alto)
 
+12 dicembre 2026 — quadratura con i documenti (ramo `riconciliazione`, non ancora in una versione)
+- Riscontri documentali: nella pagina dei documenti (quadro EG), sotto i documenti di lavoro, si registra ciò che un
+  documento dice (saldo di un conto, titolo o fondo, intestazione di un immobile, passività, valore di un altro bene, eredi
+  e legatari, dati del defunto e del decesso), con documento, pagina ed estratto, e si collega ai righi che lo dichiarano.
+  Gli importi si scrivono come sono nel documento, senza arrotondarli; la quota del defunto la indica chi inserisce.
+- Quadratura: in «File e invio», prima di «Genera il file telematico», una sezione chiusa dice l'esito (Quadra, Quadra con
+  punti aperti, Non quadra, Nessun confronto con i documenti). Aperta, elenca differenze, punti aperti, ciò che non è stato
+  verificato e i confronti che quadrano; ogni voce ha «Vai al dato» e «Apri il documento» (pagina ed estratto
+  evidenziato). Il programma non corregge nulla, non ricalcola le imposte e la quadratura non blocca la generazione del file.
+- Una differenza entro la tolleranza (1,00 euro per ogni importo arrotondato, modificabile nelle Impostazioni da 1 a 500
+  centesimi) è indicata come differenza di arrotondamento; oltre, come differenza sostanziale.
+- In fondo alla scheda di un rigo che ha riscontri c'è una riga chiusa «Riscontri»; nei Controlli una riga «Quadratura con
+  i documenti». Nessun segno accanto ai campi.
+- «Prospetto di quadratura (PDF)» su carta intestata: esito, quadrature eseguite, punti aperti, cosa non è stato possibile
+  verificare, riga «Verificato da … il …» da firmare. Entra nel fascicolo se la pratica ha riscontri.
+- Claude (MCP) può leggere riscontri e quadratura e proporre un riscontro; non lo conferma, non lo rifiuta e non lo collega.
+  In sola lettura non propone. Un riscontro proposto non entra nei confronti finché il professionista non lo conferma.
+- Riscontri e quadratura sono un registro dello studio: non cambiano la dichiarazione, le imposte né il file.
+- Per aggiornare: alla prima apertura l'archivio passa al formato 3 (copia di sicurezza fatta prima); la 0.6.0 non apre
+  un archivio aggiornato.
+- Non fatto: nessun collegamento con «Carica visura» (i riscontri sulle visure si inseriscono a mano o li propone Claude);
+  nessun pulsante «Crea riscontro da questa fonte»; un riscontro confermato non diventa da solo fonte del dato; nessuna
+  registrazione nel programma di chi ha visto la quadratura (si firma il prospetto); un riscontro non si modifica: si toglie
+  e se ne aggiunge uno nuovo.
+
 12 dicembre 2026 — versione 0.6.0
 Contiene tutte le novità dopo la 0.5.0, descritte qui sotto con la loro data, più quelle elencate in questa voce. Imposte,
 regole di calcolo e file telematico non cambiano: la data delle regole resta l'11 dicembre 2026.

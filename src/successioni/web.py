@@ -591,6 +591,41 @@ def crea_app(servizio: Servizio | None = None, token: str | None = None, porta: 
         return Response(pdf, media_type="application/pdf", headers={
             "Content-Disposition": 'inline; filename="dati_e_fonti.pdf"', "Cache-Control": "no-store"})
 
+    # ---------------------------------------------------------------- quadratura (quadratura_servizio.py)
+    @api
+    async def riscontri_api(request):
+        pid = request.path_params["pid"]
+        if request.method == "GET":
+            q = request.query_params
+            return sv.riscontri_pratica(pid, q.get("stato") or None, q.get("tipo") or None)
+        b = await request.json()
+        return sv.proponi_riscontri(pid, b["riscontri"], chiave=b.get("chiave"), autore="utente", canale="gui")
+
+    @api
+    async def riscontri_conferma_api(request):
+        b = await request.json()
+        return sv.conferma_riscontri(request.path_params["pid"], b["riscontri"])
+
+    @api
+    async def riscontri_rifiuta_api(request):
+        b = await request.json()
+        return sv.rifiuta_riscontri(request.path_params["pid"], b["riscontri"])
+
+    @api
+    async def riscontri_collega_api(request):
+        b = await request.json()
+        return sv.collega_riscontro(request.path_params["pid"], b["riscontro_id"], b["righe"])
+
+    @api
+    async def quadratura_api(request):
+        return sv.quadratura(request.path_params["pid"])
+
+    @api
+    async def quadratura_prospetto_api(request):
+        pdf = sv.prospetto_quadratura_pdf(request.path_params["pid"])
+        return Response(pdf, media_type="application/pdf", headers={
+            "Content-Disposition": 'inline; filename="prospetto_di_quadratura.pdf"', "Cache-Control": "no-store"})
+
     @api
     async def allegato_testo_api(request):
         aid = request.path_params["aid"]
@@ -854,6 +889,11 @@ def crea_app(servizio: Servizio | None = None, token: str | None = None, porta: 
         Route(P + "/documenti-lavoro", documenti_lavoro_api), Route(P + "/fonti", fonti_api, methods=["GET", "POST"]),
         Route(P + "/fonti/conferma", fonti_conferma_api, methods=["POST"]), Route(P + "/fonti/rifiuta", fonti_rifiuta_api, methods=["POST"]),
         Route(P + "/fonti/prospetto.pdf", fonti_prospetto_api),
+        Route(P + "/riscontri", riscontri_api, methods=["GET", "POST"]),
+        Route(P + "/riscontri/conferma", riscontri_conferma_api, methods=["POST"]),
+        Route(P + "/riscontri/rifiuta", riscontri_rifiuta_api, methods=["POST"]),
+        Route(P + "/riscontri/collega", riscontri_collega_api, methods=["POST"]),
+        Route(P + "/quadratura", quadratura_api), Route(P + "/quadratura/prospetto.pdf", quadratura_prospetto_api),
         Route("/api/allegati/{aid}/testo", allegato_testo_api, methods=["GET", "POST"]),
         Route("/api/allegati/{aid}/pagina/{n}.png", allegato_pagina_png_api),
         Route("/api/allegati/{aid}/uso", allegato_uso_api, methods=["POST"]),

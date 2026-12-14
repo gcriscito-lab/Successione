@@ -13,7 +13,7 @@ import time
 from contextlib import contextmanager
 from pathlib import Path
 
-SCHEMA_VERSIONE = 2
+SCHEMA_VERSIONE = 3
 
 #: Tabelle dello schema 2 (fonte del dato): testo delle pagine dei documenti e registro delle fonti. Stanno fuori dal JSON della
 #: pratica: non entrano nell'XML, nell'impronta dichiarativa ne' nelle revisioni.
@@ -34,6 +34,29 @@ DDL_SCHEMA_2 = (
 )
 
 
+#: Tabella dello schema 3 (quadratura, 12/12/2026): registro dei riscontri documentali, cioe' i fatti letti nei documenti
+#: (saldo di un rapporto, intestazione di un immobile, eredi...) da confrontare con la pratica. Come le fonti sta fuori dal
+#: JSON della pratica: non entra nell'XML, nell'impronta dichiarativa ne' nelle revisioni. ``contenuto`` e ``righe`` sono JSON.
+DDL_SCHEMA_3 = (
+    """CREATE TABLE IF NOT EXISTS riscontri(
+  id TEXT PRIMARY KEY, pratica_id TEXT NOT NULL REFERENCES pratiche(id), tipo TEXT NOT NULL,
+  allegato_id TEXT NOT NULL REFERENCES allegati(id), pagina INTEGER NOT NULL,
+  estratto TEXT NOT NULL, estratto_trovato INTEGER,
+  contenuto TEXT NOT NULL, righe TEXT NOT NULL,
+  autore TEXT NOT NULL, canale TEXT NOT NULL, creata TEXT NOT NULL,
+  stato TEXT NOT NULL CHECK(stato IN ('proposto','confermato','rifiutato','superato')),
+  confermato_da TEXT, confermato_il TEXT)""",
+    "CREATE INDEX IF NOT EXISTS riscontri_pratica ON riscontri(pratica_id)",
+    "CREATE INDEX IF NOT EXISTS riscontri_allegato ON riscontri(allegato_id)",
+)
+
+
+def _passo_2_3(c) -> None:
+    """Schema 2 (0.6.0) -> 3: registro dei riscontri documentali. Nessun dato esistente viene modificato."""
+    for stmt in DDL_SCHEMA_3:
+        c.execute(stmt)
+
+
 def _passo_1_2(c) -> None:
     """Schema 1 (fino alla 0.5.0) -> 2: uso dell'allegato ('eg' per quelli esistenti, 'lavoro' per i documenti che non si
     allegano alla dichiarazione), testo per pagina e registro delle fonti. Nessun dato esistente viene modificato."""
@@ -47,7 +70,7 @@ def _passo_1_2(c) -> None:
 #: formato dei dati: aumentare SCHEMA_VERSIONE e aggiungere qui il passo (con una prova in tests/test_migrazioni.py).
 #: Nei passi usare SOLO ``c.execute``/``c.executemany``, MAI ``c.executescript``: fa un COMMIT implicito e la transazione unica
 #: non c'e' piu' (aggiornamento a meta'); ``_aggiorna_schema`` lo riconosce e lo segnala indicando la copia di sicurezza.
-MIGRAZIONI: dict = {1: _passo_1_2}
+MIGRAZIONI: dict = {1: _passo_1_2, 2: _passo_2_3}
 
 
 def versione_db(percorso: Path | str) -> int:
@@ -180,7 +203,7 @@ class Archivio:
                 c.execute("BEGIN IMMEDIATE")
                 try:
                     if c.execute("PRAGMA user_version").fetchone()[0] == 0:
-                        for stmt in [*filter(None, (s.strip() for s in DDL.split(";"))), *DDL_SCHEMA_2]:
+                        for stmt in [*filter(None, (s.strip() for s in DDL.split(";"))), *DDL_SCHEMA_2, *DDL_SCHEMA_3]:
                             c.execute(stmt)
                         c.execute(f"PRAGMA user_version={SCHEMA_VERSIONE}")
                 except BaseException:

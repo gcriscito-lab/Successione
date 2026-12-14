@@ -33,13 +33,13 @@ STRUMENTI_LETTURA = frozenset({
     "verifica_pratica", "stato_quadri", "stato_elaborati", "invio_stato", "decodifica_codice_fiscale",
     "file_in_ingresso", "elenca_allegati", "diagnosi", "valori_catastali", "brogliaccio", "stima_imposte",
     "codice_comune", "tabelle_calcolo", "visura_stato", "quote_griglia", "agevolazioni_guidate",
-    "documenti_lavoro", "testo_pagina", "fonti_pratica",
+    "documenti_lavoro", "testo_pagina", "fonti_pratica", "riscontri_pratica", "quadratura",
 })
 STRUMENTI_SCRITTURA = frozenset({
     "crea_pratica", "aggiorna_pratica", "esporta_xml", "controllo_ufficiale", "registra_esito_controllo", "backup_archivio", "stampa_modello",
     "invio_prepara", "importa_xml_telematico", "acquisisci_allegato", "prepara_pdfa", "suddividi_allegato",
     "riordina_allegati", "genera_albero_genealogico", "visura_carica", "visura_applica", "duplica_pratica",
-    "quote_salva", "agevolazione_applica", "proponi_fonti",
+    "quote_salva", "agevolazione_applica", "proponi_fonti", "proponi_riscontri",
 })
 MESSAGGIO_SOLA_LETTURA = ("Claude è in sola lettura: modifica disattivata nelle Impostazioni → Operatività e sicurezza. "
                           "Lo strumento non è stato eseguito e nulla è stato modificato.")
@@ -119,7 +119,8 @@ def costruisci(servizio: Servizio | None = None) -> MCPServer:
         return {"versione_applicazione": __version__, "versione_regole": VERSIONE_REGOLE,
                 "funzioni": ["pratiche", "soggetti/beni/devoluzioni/passivita", "revisioni e differenze",
                              "allegati e conversione PDF/A", "verifica interna", "export XML nel perimetro coperto",
-                             "controllo ufficiale locale se configurato"],
+                             "controllo ufficiale locale se configurato",
+                             "fonte dei dati e quadratura con i riscontri documentali (proposte da confermare)"],
                 "non_disponibile": COPERTURA_NON_DISPONIBILE,
                 "strumenti_pdfa": {"ghostscript": bool(pdfa.trova_gs()), "veraPDF": bool(pdfa.trova_verapdf())},
                 "cartella_ingresso": str(sv.cartella_ingresso), "sola_lettura": attiva, "motivo_sola_lettura": motivo}
@@ -430,6 +431,37 @@ def costruisci(servizio: Servizio | None = None) -> MCPServer:
         massimo 300 caratteri) e riporta le parole del documento. La pratica non cambia (stessa revisione, stesso file). Le
         fonti nascono 'proposta': conferma e rifiuto sono del professionista nell'interfaccia, non di Claude."""
         return sv.proponi_fonti(pratica_id, fonti, chiave=chiave_richiesta, autore="assistente", canale="mcp")
+
+    @tool
+    def riscontri_pratica(pratica_id: str, stato: str | None = None, tipo: str | None = None) -> dict:
+        """Registro dei riscontri documentali della pratica: i fatti letti nei documenti (saldo di un rapporto, titolo,
+        intestazione di un immobile, passivita', valore di un bene, eredi, decesso) con documento, pagina, estratto, righi
+        collegati e stato (proposto, confermato, rifiutato, superato). 'tipi' elenca per ogni tipo i campi ammessi, quelli
+        obbligatori e i quadri dei righi a cui si collega: leggilo prima di proporre. Filtri facoltativi: stato, tipo. Il
+        registro e' di lavoro: non fa parte della dichiarazione."""
+        return sv.riscontri_pratica(pratica_id, stato, tipo)
+
+    @tool
+    def quadratura(pratica_id: str) -> dict:
+        """Quadratura prima dell'invio: confronta i dati della pratica con i riscontri documentali CONFERMATI. 'esito':
+        quadra, quadra_con_punti_aperti, non_quadra, nessun_confronto. 'confronti' = confronti eseguiti (esito quadra,
+        arrotondamento, sostanziale) con valore del documento, valore atteso, valore dichiarato, differenza, percorso del
+        dato, documento e pagina; 'punti_aperti' = differenze sostanziali, documenti discordi, riscontri senza rigo o da
+        confermare; 'non_verificato' = righi senza riscontro o confronti senza un termine. Una differenza sotto la soglia
+        (soglia_centesimi, per ogni importo arrotondato) e' un arrotondamento. Sola lettura: non corregge nulla e non
+        calcola imposte."""
+        return sv.quadratura(pratica_id)
+
+    @tool(ann=SCRITTURA)
+    def proponi_riscontri(pratica_id: str, riscontri: list[dict], chiave_richiesta: str) -> dict:
+        """Propone riscontri documentali: riscontri = [{tipo, allegato_id, pagina, estratto, contenuto, righe}]. 'contenuto'
+        ha i campi del tipo (vedi riscontri_pratica, 'tipi'): importi come stringhe decimali con punto, quote come {num, den},
+        date aaaa-mm-gg; riporta cio' che e' scritto nel documento, senza calcoli (la quota di cointestazione e' quella che
+        il documento indica). 'righe' = righi che dichiarano quel fatto, per esempio ["beni[b_xxx]"] (lista vuota se non
+        lo sai; eredi e decesso non hanno righi). L'estratto e' breve (al massimo 300 caratteri). La pratica non cambia
+        (stessa revisione, stesso file). I riscontri nascono 'proposto': conferma, rifiuto, correzione e collegamento ai
+        righi sono del professionista nell'interfaccia; finche' non sono confermati non entrano nella quadratura."""
+        return sv.proponi_riscontri(pratica_id, riscontri, chiave=chiave_richiesta, autore="assistente", canale="mcp")
 
     return mcp
 

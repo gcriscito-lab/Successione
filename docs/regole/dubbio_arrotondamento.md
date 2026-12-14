@@ -149,3 +149,25 @@ soggetti, es. 1 euro fra sette) il file non si genera, con il motivo `REGOLA_QUO
 
 **Prova.** `tests/test_casi_bloccati_20261211.py`: mutuo di 10.000, 10.001 e 7 euro a tre eredi per 1/3 (3.333,33; 3.333,67;
 2,33), controllo ufficiale SUC13 2.3.1 eseguito in locale positivo (dati sintetici).
+
+## 9. Aggiornamento 2026-12-12: arrotondamento del «Valore» dei righi nella quadratura con i documenti
+
+**Il dubbio.** La quadratura (`src/successioni/quadratura.py`) confronta il valore dichiarato in un rigo (unita' di euro) con
+l'importo letto nel documento (al centesimo) moltiplicato per la quota del defunto. Le fonti danno il criterio di
+arrotondamento all'euro solo per i righi del quadro EF (annotazioni XSD: per difetto sotto 50 centesimi, per eccesso da 50).
+Per il «Valore» dei righi dei quadri EB, EC, EN, EO, EP, EQ, ER, ED le istruzioni chiedono l'importo arrotondato all'unita'
+di euro senza dire il criterio (Fascicolo I pp. PDF 22, 30, 34, 37-38; Fascicolo II pp. PDF 9, 11, 14, 16).
+
+**Decisione implementata.** Il valore atteso si calcola con frazioni esatte e un solo arrotondamento finale ROUND_HALF_UP
+(`formati.arrotonda_euro`), scelta implementativa per analogia con il quadro EF. Poiche' il criterio non e' documentato, una
+differenza entro la soglia (predefinita 1,00 euro per ogni importo arrotondato, `quadratura_soglia_centesimi`) non e' mai
+«sostanziale»: e' indicata come «differenza di arrotondamento» e non cambia l'esito. La quadratura non modifica il file ne'
+le imposte.
+
+**Fuori dai confronti perche' le fonti non danno un calcolo.**
+- Assegni all'incasso nei quattro giorni prima del decesso nei saldi passivi (Fascicolo I p. PDF 37 li nomina): nessun
+  ricalcolo; il riscontro riporta il saldo che il professionista ritiene corretto.
+- Valore degli immobili: e' una base imponibile determinata dal professionista, non si confronta con un documento (il
+  confronto con il minimo catastale e' in `valore_catastale.py`). Degli immobili si confrontano intestatari, diritto e quota.
+
+**Prova.** `tests/test_quadratura_arrotondamenti.py` (dati sintetici). Nessun controllo ufficiale riguarda la quadratura.

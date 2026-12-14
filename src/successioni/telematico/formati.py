@@ -107,6 +107,17 @@ def euro_intero(valore) -> str:
     return str(n)
 
 
+def arrotonda_euro(valore) -> int:
+    """Importo (Fraction, Decimal o intero) arrotondato all'unita' di euro: «per difetto se la frazione e' inferiore a 50
+    centesimi e per eccesso se non inferiore» (annotazioni XSD dei righi EF, es. ImpostaProporzionale_Imposta; Fascicolo I
+    p. PDF 40). Stessa regola di ``quadri_efgh.arrotonda_euro`` (provato in tests/test_quadratura_arrotondamenti.py); qui
+    accetta anche le frazioni esatte, senza passare da un numero decimale. Usata dalla quadratura: l'esportazione non
+    arrotonda i valori dei righi (``euro_intero``)."""
+    f = Fraction(valore)
+    n = (abs(f) + Fraction(1, 2)).__floor__()
+    return n if f >= 0 else -n
+
+
 def intero_con_segno(valore: int) -> str:
     """DatoNU_Type: intero non nullo, positivo o negativo, massimo 16 cifre (pattern ``(\\-[1-9]|[1-9])[0-9]*``)."""
     if valore == 0 or len(str(abs(valore))) > 16:

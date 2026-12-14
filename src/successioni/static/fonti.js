@@ -11,6 +11,7 @@ const NOMI_STATO_FONTE = { confermata: "confermata", proposta: "proposta, da con
 async function caricaFonti(id) {
   id = id || (S.P && S.P.pratica_id);
   try { S.F = id ? await api("/api/pratiche/" + id + "/fonti") : null; } catch (_) { S.F = null; }
+  await caricaRiscontri(id);                                  // registro dei riscontri (quadratura.js): si aggiorna insieme alle fonti
 }
 async function aggiornaFonti() {
   const pid = S.P.pratica_id;
@@ -64,6 +65,33 @@ function testoEvidenziato(testo, estratto) {
   setTimeout(() => segno.scrollIntoView({ block: "center" }), 50);
   return { box, trovato: true };
 }
+/* Mostra un documento della pratica alla pagina indicata (PDF o immagine) e, sotto, il testo della pagina con l'estratto
+   evidenziato. La usano la finestra della fonte e quella del riscontro (quadratura.js). */
+async function mostraPaginaDocumento(visore, testoBox, pid, aid, pagina, estratto) {
+  let info;
+  try { info = await api("/api/allegati/" + aid + "/testo"); } catch (e) { visore.replaceChildren(h("p", { class: "err e" }, e.message)); return; }
+  pagina = Math.max(1, Math.min(pagina || 1, info.pagine || 1));
+  visore.replaceChildren(info.tipo === "pdf"
+    ? h("iframe", { class: "fonte-pdf", title: info.nome + ", pagina " + pagina, src: "/api/allegati/" + aid + "/file#page=" + pagina })
+    : info.tipo === "immagine" ? h("img", { class: "fonte-img", alt: info.nome + ", pagina " + pagina, src: "/api/allegati/" + aid + "/pagina/" + pagina + ".png" })
+      : h("p", { class: "mut" }, "Il file «" + info.nome + "» non è un PDF né un'immagine: è conservato nella pratica ma non si può mostrare qui."));
+  testoBox.replaceChildren(h("h3", {}, info.nome + " — pagina " + pagina + " di " + (info.pagine || "?")));
+  if (!info.pagine) return;
+  let t;
+  try { t = await api("/api/allegati/" + aid + "/testo?pagina=" + pagina); } catch (e) { testoBox.append(h("p", { class: "mut" }, e.message)); return; }
+  if (t.metodo === "nessuno") {
+    testoBox.append(h("p", { class: "nota stretta", "data-testo": "assente" }, "Testo non disponibile per questa pagina (scansione o foto). Il documento resta consultabile: indica pagina ed estratto leggendo dal documento."),
+      info.ocr_disponibile ? h("button", { type: "button", class: "gh", onclick: async ev => {
+        ev.target.disabled = true; ev.target.textContent = "Lettura in corso…";
+        try { const r = await api("/api/allegati/" + aid + "/testo", { method: "POST" }); msg(r.lette ? "Testo letto per " + r.lette + (r.lette === 1 ? " pagina." : " pagine.") : "Nessun testo riconosciuto.", r.lette ? "o" : "e"); await caricaFonti(pid); await mostraPaginaDocumento(visore, testoBox, pid, aid, pagina, estratto); }
+        catch (e) { msg(e.message, "e"); ev.target.disabled = false; ev.target.textContent = "Leggi il testo (OCR)"; } } }, "Leggi il testo (OCR)")
+        : h("p", { class: "mut piccolo" }, "La lettura automatica delle scansioni (OCR) non è installata: vedi Impostazioni → Strumenti e percorsi, voce Tesseract."));
+    return;
+  }
+  const ev = testoEvidenziato(t.testo, estratto);
+  if (ev.trovato === false) testoBox.append(h("p", { class: "nota stretta", "data-estratto": "non-trovato" }, "L'estratto non è stato trovato nel testo di questa pagina: controlla sul documento prima di confermare."));
+  testoBox.append(h("p", { class: "mut piccolo" }, "Testo della pagina" + (t.metodo === "ocr" ? " (letto con OCR: può contenere errori)" : "") + ":"), ev.box);
+}
 async function apriFonte(percorso) {
   if (!S.P) return;
   if (nMod()) return msg("Salva prima le modifiche in corso: la fonte si collega al dato salvato.", "e");
@@ -80,31 +108,7 @@ async function apriFonte(percorso) {
   d.addEventListener("close", () => d.remove());
   document.body.append(d); d.showModal();
   let documenti = [];
-  const mostra = async (aid, pagina, estratto) => {
-    let info;
-    try { info = await api("/api/allegati/" + aid + "/testo"); } catch (e) { visore.replaceChildren(h("p", { class: "err e" }, e.message)); return; }
-    pagina = Math.max(1, Math.min(pagina || 1, info.pagine || 1));
-    visore.replaceChildren(info.tipo === "pdf"
-      ? h("iframe", { class: "fonte-pdf", title: info.nome + ", pagina " + pagina, src: "/api/allegati/" + aid + "/file#page=" + pagina })
-      : info.tipo === "immagine" ? h("img", { class: "fonte-img", alt: info.nome + ", pagina " + pagina, src: "/api/allegati/" + aid + "/pagina/" + pagina + ".png" })
-        : h("p", { class: "mut" }, "Il file «" + info.nome + "» non è un PDF né un'immagine: è conservato nella pratica ma non si può mostrare qui."));
-    testoBox.replaceChildren(h("h3", {}, info.nome + " — pagina " + pagina + " di " + (info.pagine || "?")));
-    if (!info.pagine) return;
-    let t;
-    try { t = await api("/api/allegati/" + aid + "/testo?pagina=" + pagina); } catch (e) { testoBox.append(h("p", { class: "mut" }, e.message)); return; }
-    if (t.metodo === "nessuno") {
-      testoBox.append(h("p", { class: "nota stretta", "data-testo": "assente" }, "Testo non disponibile per questa pagina (scansione o foto). Il documento resta consultabile: indica pagina ed estratto leggendo dal documento."),
-        info.ocr_disponibile ? h("button", { type: "button", class: "gh", onclick: async ev => {
-          ev.target.disabled = true; ev.target.textContent = "Lettura in corso…";
-          try { const r = await api("/api/allegati/" + aid + "/testo", { method: "POST" }); msg(r.lette ? "Testo letto per " + r.lette + (r.lette === 1 ? " pagina." : " pagine.") : "Nessun testo riconosciuto.", r.lette ? "o" : "e"); await caricaFonti(pid); await mostra(aid, pagina, estratto); }
-          catch (e) { msg(e.message, "e"); ev.target.disabled = false; ev.target.textContent = "Leggi il testo (OCR)"; } } }, "Leggi il testo (OCR)")
-          : h("p", { class: "mut piccolo" }, "La lettura automatica delle scansioni (OCR) non è installata: vedi Impostazioni → Strumenti e percorsi, voce Tesseract."));
-      return;
-    }
-    const ev = testoEvidenziato(t.testo, estratto);
-    if (ev.trovato === false) testoBox.append(h("p", { class: "nota stretta", "data-estratto": "non-trovato" }, "L'estratto non è stato trovato nel testo di questa pagina: controlla sul documento prima di confermare."));
-    testoBox.append(h("p", { class: "mut piccolo" }, "Testo della pagina" + (t.metodo === "ocr" ? " (letto con OCR: può contenere errori)" : "") + ":"), ev.box);
-  };
+  const mostra = (aid, pagina, estratto) => mostraPaginaDocumento(visore, testoBox, pid, aid, pagina, estratto);
   const disegnaLato = async () => {
     await caricaFonti(pid);
     try { documenti = await api("/api/pratiche/" + pid + "/allegati"); } catch (_) { documenti = []; }

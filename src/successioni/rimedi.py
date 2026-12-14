@@ -11,6 +11,49 @@ import re
 _DATO_NON_NOTO = "Per un dato non noto scrivi «?» (da confermare), «assente», «zero» o «non applicabile»."
 
 RIMEDI: dict[str, str] = {
+    # Quadratura (quadratura.py): il programma non corregge nulla, indica dove guardare
+    "VALORE_DIVERSO_DAL_DOCUMENTO": "Apri il documento e il rigo (quadro {quadro}) e controlla quale dei due valori è giusto: "
+                                    "correggi il valore del rigo, oppure correggi il riscontro se è stato letto male.",
+    "QUOTA_DIVERSA_DAL_DOCUMENTO": "Controlla sul documento la quota del defunto e correggi la quota del rigo (quadro "
+                                   "{quadro}) o quella indicata nel riscontro.",
+    "TITOLO_PARTI_DIVERSE_DAL_TOTALE": "Rileggi sul documento parte imponibile, parte esente e totale del titolo e correggi "
+                                       "il riscontro.",
+    "TITOLO_DIVERSO_DAL_DOCUMENTO": "Apri il documento e i righi del titolo (quadro EO): la parte imponibile va nei righi con "
+                                    "valore imponibile, la parte esente nei righi con valore esente. Correggi il rigo o il riscontro.",
+    "SOMMA_DIVERSA_DA_EE": "La somma dei righi non coincide con il totale del quadro EE calcolato per il file: non generare il "
+                           "file e segnala il caso a chi mantiene il programma.",
+    "DEFUNTO_NON_INTESTATARIO": "Controlla la visura: se l'immobile è davvero intestato ad altri, spunta «discordanza dati "
+                                "intestatario» nella scheda dell'immobile (quadro {quadro}) e compila il quadro EI; se la visura "
+                                "è stata letta male, correggi il riscontro.",
+    "POSSESSO_DIVERSO_DALLA_VISURA": "Confronta la quota del defunto nella visura con il possesso del rigo (quadro {quadro}) e "
+                                     "correggi quello sbagliato.",
+    "DIRITTO_DIVERSO_DALLA_VISURA": "Confronta il diritto del defunto nella visura con il codice diritto del rigo (quadro "
+                                    "{quadro}) e correggi quello sbagliato.",
+    "EREDE_NON_IN_EA": "Controlla sul documento se la persona è erede o legatario: se sì aggiungila nel quadro EA, altrimenti "
+                       "correggi il riscontro.",
+    "SOGGETTO_EA_NON_NEI_DOCUMENTI": "Controlla da quale documento risulta questo soggetto del quadro EA e aggiungi il "
+                                     "riscontro, oppure togli il soggetto se non è erede né legatario.",
+    "DEVOLUZIONE_A_SOGGETTO_NON_NEI_DOCUMENTI": "Questo soggetto riceve beni nel quadro DV ma i documenti non lo indicano fra "
+                                                "eredi e legatari: controlla il titolo della devoluzione e aggiungi il riscontro "
+                                                "che lo indica.",
+    "NOME_DIVERSO_DAL_DOCUMENTO": "Stesso codice fiscale, nome scritto in modo diverso: controlla sul documento e correggi "
+                                  "cognome e nome nel quadro {quadro}, oppure il riscontro.",
+    "DECESSO_DIVERSO_DAL_DOCUMENTO": "Controlla sul certificato data e comune del decesso e correggi i dati del defunto "
+                                     "(dati generali), oppure il riscontro.",
+    "ANAGRAFICA_DEFUNTO_DIVERSA": "Controlla sul documento i dati anagrafici del defunto e correggi l'anagrafica (dati "
+                                  "generali), oppure il riscontro.",
+    "DOCUMENTI_DISCORDI": "Apri i due documenti, stabilisci quale riporta il dato giusto e rifiuta l'altro riscontro (Documenti "
+                          "di lavoro, «Riscontri»).",
+    "RISCONTRO_SENZA_RIGO": "Collega il riscontro al rigo che dichiara quel bene (Documenti di lavoro, «Riscontri», «Collega a "
+                            "un rigo»); se il rigo non c'è, valuta se il bene va dichiarato.",
+    "RISCONTRO_DA_CONFERMARE": "Apri il documento alla pagina indicata, controlla il riscontro proposto e premi «Conferma» o "
+                               "«Rifiuta» (Documenti di lavoro, «Riscontri»).",
+    "RIGO_SENZA_RISCONTRO": "Se hai un documento che prova questo dato, caricalo fra i Documenti di lavoro e aggiungi un "
+                            "riscontro collegato al rigo.",
+    "VALORE_DEL_RIGO_MANCANTE": "Completa il dato mancante nella pratica (quadro {quadro}) o nel riscontro: il confronto si "
+                                "rifà da solo.",
+    "EE_NON_CALCOLABILE": "Risolvi gli errori che impediscono di calcolare il file (Controlli della pratica): poi i totali del "
+                          "quadro EE si possono confrontare.",
     "CF_MANCANTE": "Apri il soggetto nel quadro {quadro} e inserisci il codice fiscale. " + _DATO_NON_NOTO,
     "DEFUNTO_NON_UNICO": "Nel quadro AN deve esserci un solo soggetto con ruolo «defunto»: inseriscilo se manca, "
                          "oppure correggi il ruolo dei soggetti in piu'.",

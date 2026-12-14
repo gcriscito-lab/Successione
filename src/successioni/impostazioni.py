@@ -213,8 +213,10 @@ PREFERENZE_DEFAULT = {"pulizia_automatica": True, "pulizia_ore": 24, "avviso_vis
                       "mcp_sola_lettura": True,   # 11/12/2026: Claude parte in sola lettura (revisione «mercato»)
                       # fonte del dato: fonti_bloccano = i dati senza fonte confermata impediscono di generare il file completo
                       # (spento di partenza); mcp_testo_documenti = Claude puo' leggere il testo dei documenti della pratica
-                      "fonti_bloccano": False, "mcp_testo_documenti": True}
-INTERVALLI_PREFERENZE = {"pulizia_ore": (1, 720), "avviso_visura_giorni": (30, 365)}
+                      "fonti_bloccano": False, "mcp_testo_documenti": True,
+                      # quadratura: sotto questa differenza (centesimi, per ogni importo arrotondato) e' un arrotondamento
+                      "quadratura_soglia_centesimi": 100}
+INTERVALLI_PREFERENZE = {"pulizia_ore": (1, 720), "avviso_visura_giorni": (30, 365), "quadratura_soglia_centesimi": (1, 500)}
 
 
 def _valida_preferenze(p) -> dict:

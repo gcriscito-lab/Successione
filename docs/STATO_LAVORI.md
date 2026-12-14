@@ -1,5 +1,30 @@
 # Stato dei lavori (aggiornato 2026-12-12)
 
+## Quadratura con i documenti (2026-12-12, ramo `riconciliazione` da `v0.6.0`, non unito, senza commit)
+- Analisi e scelte: `docs/PROPOSTE_riconciliazione.md` (§13: scelte adottate per le domande rimaste senza risposta).
+- Archivio: `SCHEMA_VERSIONE = 3`; `MIGRAZIONI = {1: _passo_1_2, 2: _passo_2_3}` (tabella `riscontri`), copia
+  `prima-migrazione-2-3` (o `1-3` da un archivio 0.5.0). `integrita.verifica_copia` controlla la tabella nuova.
+- `quadratura.py`: funzione pura `confronta(dati, riscontri, totali_ee, soglia_centesimi)`; regole Q1 valore, Q1b quota, Q2
+  titolo imponibile/esente, Q3 somme dei righi contro EE, Q4 intestazione immobile, Q5 eredi, Q6 defunto e decesso, Q7
+  documenti discordi, Q8 riscontro senza rigo / rigo senza riscontro / riscontro da confermare. Frazioni esatte, un solo
+  arrotondamento (`formati.arrotonda_euro`). Esito: quadra, quadra_con_punti_aperti, non_quadra, nessun_confronto.
+- `quadratura_servizio.py` (`QuadraturaMixin` nel Servizio): `riscontri_pratica`, `proponi_riscontri`, `conferma_riscontri`,
+  `rifiuta_riscontri`, `collega_riscontro`, `quadratura`, `quadratura_sintesi` (in `quadri()`), `prospetto_quadratura_pdf`.
+  Stati: proposto, confermato, rifiutato, superato. Canale MCP: solo proposta.
+- MCP: lettura `riscontri_pratica`, `quadratura`; scrittura `proponi_riscontri` (SOLA_LETTURA rispettata).
+- Web: `GET|POST P/riscontri`, `POST P/riscontri/conferma|rifiuta|collega`, `GET P/quadratura`,
+  `GET P/quadratura/prospetto.pdf`. Interfaccia: `static/quadratura.js` (sezione in File e invio, riscontri nella pagina dei
+  documenti, riga «Riscontri» nella scheda, riga nei Controlli); `fonti.js`: `mostraPaginaDocumento` resa comune.
+- Stampa: `prospetto_quadratura.py`; nel fascicolo dopo «Dati e fonti» se la pratica ha riscontri.
+- Preferenza `quadratura_soglia_centesimi` (100, da 1 a 500).
+- Dubbio registrato: `docs/regole/dubbio_arrotondamento.md` §9 (arrotondamento del «Valore» dei righi).
+- Non fatto: integrazione con «Carica visura»; «Crea riscontro da questa fonte»; fonte automatica alla conferma; opzione di
+  blocco di «Genera file»; modifica di un riscontro dall'interfaccia (il servizio ha `sostituisce`, l'interfaccia no);
+  voce nel menu Operazioni (il prospetto si apre da File e invio).
+- Prove: `tests/test_migrazioni_schema3.py`, `test_quadratura_regole.py`, `test_quadratura_arrotondamenti.py`,
+  `test_riscontri_servizio.py`, `test_quadratura_invarianza.py`, `test_mcp_quadratura.py`, `test_prospetto_quadratura.py`,
+  `tests/e2e/gui_quadratura.js`.
+
 ## Versione 0.6.0 (2026-12-12, ramo `rilascio-0.6.0`)
 - Unisce: lato server della 0.6 (`474bcb3` stato salvato della pagina iniziale e archiviazione, `a518e0f` sostitutiva
   preparata dal server, `133dfac` finestra minima e documenti, `bd010e0` correzioni dalla revisione indipendente), invio con

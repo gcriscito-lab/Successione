@@ -188,6 +188,7 @@ function impPreferenzeRender(p) {
     casella('visura_blocca', 'Una visura vecchia o senza data blocca la finalizzazione', 'Il Fascicolo chiede visure di non più di tre mesi prima della presentazione. Se non spunti, è solo un avviso.'),
     casella('mcp_sola_lettura', 'Claude (MCP) in sola lettura', 'Claude può leggere pratiche e controlli ma non modificare pratiche, generare file, allegare o fare backup. Vale subito, senza riavvio.'),
     casella('mcp_testo_documenti', 'Claude (MCP) può leggere il testo dei documenti della pratica', 'Serve a Claude per proporre la fonte di un dato (documento, pagina, estratto). Se non spunti, Claude vede solo l’elenco dei documenti.'),
+    numero('quadratura_soglia_centesimi', 'Quadratura: tolleranza dell’arrotondamento, in centesimi per ogni importo', 1, 500),
     casella('fonti_bloccano', 'I dati senza fonte confermata bloccano la generazione del file', 'Scelta dello studio, non una regola dell’Agenzia. Se non spunti, i dati senza fonte restano solo un promemoria nei Controlli.'));
 }
 function impDiagnosiRender(componente) {

@@ -61,6 +61,9 @@ def argomenti_scrittura(pid, aid):
         "agevolazione_applica": {"pratica_id": pid, "revisione_attesa": 2, "codice": "P", "beni": ["x"], "persone": ["y"]},
         "proponi_fonti": {"pratica_id": pid, "chiave_richiesta": "ro-5",
                           "fonti": [{"percorso": "persone[p_defunto]", "allegato_id": aid, "pagina": 1, "estratto": "x"}]},
+        "proponi_riscontri": {"pratica_id": pid, "chiave_richiesta": "ro-6",
+                              "riscontri": [{"tipo": "decesso", "allegato_id": aid, "pagina": 1, "estratto": "x",
+                                             "contenuto": {"data_decesso": "2025-03-10"}, "righe": []}]},
     }
 
 

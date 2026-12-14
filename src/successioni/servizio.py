@@ -16,6 +16,7 @@ from .allegati import AllegatiMixin
 from .elaborati import ElaboratiMixin
 from .eliminazione import EliminazioneMixin
 from .fonti import FontiMixin
+from .quadratura_servizio import QuadraturaMixin
 from .invio_servizio import InvioMixin
 from .visura_servizio import VisuraMixin
 from .quote_griglia import QuoteGrigliaMixin
@@ -77,7 +78,7 @@ PREFISSI = {"persone": "p", "beni": "b", "devoluzioni": "d", "passivita": "ps", 
 
 
 class Servizio(AllegatiMixin, AlberoGenealogicoMixin, ElaboratiMixin, InvioMixin, VisuraMixin, RicevuteCartellaMixin,
-               QuoteGrigliaMixin, EliminazioneMixin, FontiMixin):
+               QuoteGrigliaMixin, EliminazioneMixin, FontiMixin, QuadraturaMixin):
     def __init__(self, archivio: Archivio | None = None):
         self.arch = archivio or Archivio()
 
@@ -218,7 +219,7 @@ class Servizio(AllegatiMixin, AlberoGenealogicoMixin, ElaboratiMixin, InvioMixin
                       (pid, 1, t, autore, canale, chiave, f"copia della pratica {pratica_id} (revisione {p['revisione']})",
                        json.dumps(dati)))
             risp = {"pratica_id": pid, "revisione": 1, "titolo": titolo, "da": pratica_id,
-                    "non_copiati": ["allegati e documenti del quadro EG", "documenti di lavoro e fonti dei dati", "preventivo e parcella",
+                    "non_copiati": ["allegati e documenti del quadro EG", "documenti di lavoro, fonti dei dati e riscontri documentali", "preventivo e parcella",
                                     "file generati, controlli e invii"]}
             if chiave:
                 c.execute("INSERT INTO richieste VALUES(?,?,?,?,?,?)", (chiave, pid, "duplica_pratica", impr, json.dumps(risp), t))
@@ -601,6 +602,7 @@ class Servizio(AllegatiMixin, AlberoGenealogicoMixin, ElaboratiMixin, InvioMixin
                 "rilievi": rilievi, "avvisi": v["avvisi"], "per_il_file": per_il_file,
                 # fonti dei dati: registro di lavoro, non incide su esito e finalizzabile (fonti.py)
                 "fonti": self.fonti_sintesi(pratica_id),
+                "quadratura": self.quadratura_sintesi(pratica_id),
                 "ambito": v["ambito"]}
 
     # ------------------------------------------------------------------ interni

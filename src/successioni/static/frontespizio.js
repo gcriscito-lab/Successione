@@ -376,6 +376,9 @@ async function renderAllegati(main) {
   const lavoro = await sezioneDocumentiLavoro(pid);
   if (!S.P || S.P.pratica_id !== pid || (quadro() && quadro().id !== "EG")) return;
   main.append(lavoro);
+  const riscontri = await sezioneRiscontriDocumenti(pid);     // quadratura: fatti letti nei documenti
+  if (!S.P || S.P.pratica_id !== pid || (quadro() && quadro().id !== "EG")) return;
+  main.append(riscontri);
   const liberi = a.filter(x => !usati.has(x.id) && x.uso !== "lavoro");   // i documenti di lavoro hanno la loro sezione
   if (liberi.length) {
     const doppi = liberi.some(x => x.ruolo === "derivato" || a.some(y => y.origine_id === x.id));

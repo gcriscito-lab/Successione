@@ -1216,3 +1216,19 @@ mark.fonte-estratto { background:var(--am-t); color:inherit; outline:2px solid v
 .fonti-controlli h4 { margin:var(--s-2) 0 var(--s-1); font-size:var(--fs-s); }
 .fonti-gruppo { display:flex; align-items:center; gap:var(--s-2); margin-top:var(--s-15); }
 @media (max-width:960px) { .fonte-corpo { flex-direction:column; overflow:auto; } .fonte-doc { border-right:0; min-height:60vh; } }
+/* Quadratura (quadratura.js): sezione chiusa in File e invio, riscontri nei documenti, riga nei Controlli */
+.quadratura-file > .quadratura-corpo { padding:var(--s-2) var(--s-3); }
+.quadratura-dettagli > summary { cursor:pointer; font-weight:600; }
+.quadratura-dettagli h3 { margin:var(--s-3) 0 var(--s-1); font-size:var(--fs-s); }
+.quadratura-dettagli .rimedio { display:block; }
+.quadratura-altro { margin-top:var(--s-2); } .quadratura-altro > summary { cursor:pointer; }
+.quadratura-file .barra { display:flex; flex-wrap:wrap; gap:var(--s-15); margin-top:var(--s-3); }
+.quadratura-controlli { margin-bottom:0; }
+.riscontro-nuovo { margin:var(--s-2) var(--s-3) 0; } .riscontro-nuovo .rg { margin:var(--s-15) 0; } .riscontro-nuovo .rg > label { display:block; font-weight:600; }
+.riscontro-nuovo select, .riscontro-nuovo textarea, .riscontro-nuovo input[type=text] { width:100%; max-width:44rem; } .riscontro-nuovo input[type=number] { width:7em; }
+.riscontro-collega { display:inline-block; vertical-align:top; margin-left:var(--s-2); } .riscontro-collega > summary { cursor:pointer; color:var(--lk, inherit); }
+.riscontro-collega select { display:block; min-width:20rem; margin:var(--s-1) 0; }
+.riscontro-fatto { display:grid; grid-template-columns:auto 1fr; gap:var(--s-05) var(--s-2); margin:var(--s-15) 0; font-size:var(--fs-s); }
+.riscontro-fatto dt { color:var(--mut, inherit); } .riscontro-fatto dd { margin:0; }
+.riscontro-nuovo select[multiple], .riscontro-collega select[multiple] { height:auto; padding:var(--s-05); }
+.riscontro-nuovo input[type=date] { width:auto; }

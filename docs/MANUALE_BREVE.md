@@ -62,6 +62,13 @@ Un file non si invia due volte: dopo un tentativo, anche incerto, si riconcilia 
 - Scansioni e foto: il testo si legge solo se sul PC è installato Tesseract (facoltativo, percorso in Impostazioni). Senza, il documento si vede e pagina ed estratto si indicano a mano.
 - Le fonti sono un registro dello studio: non cambiano la dichiarazione, le imposte né il file. Il programma non estrae i dati dai documenti.
 
+## Quadratura con i documenti
+- Un **riscontro** è ciò che un documento dice: saldo di un conto, titolo o fondo, intestazione di un immobile, passività, valore di un altro bene, eredi e legatari, dati del defunto. Si aggiunge dalla pagina dei documenti (quadro EG), sezione «Riscontri documentali»: tipo, documento, pagina, estratto, i dati letti e i righi che li dichiarano. Importi con il punto e senza arrotondarli; la quota del defunto la indichi tu.
+- *File e invio* > «Quadratura» (chiusa, prima di «Genera il file telematico»): esito e, aperta, differenze, punti aperti, non verificato e confronti che quadrano, con «Vai al dato» e «Apri il documento». Una differenza entro la tolleranza (Impostazioni, 1,00 euro per importo) è «di arrotondamento».
+- Il programma non corregge nulla e la quadratura non blocca il file. I totali del quadro EE sono calcolati dagli stessi righi: quel confronto verifica la somma, non i valori.
+- Claude (MCP) può proporre un riscontro; lo confermi tu. Finché non è confermato non entra nei confronti.
+- «Prospetto di quadratura (PDF)»: da firmare, anche nel fascicolo. Riscontri e quadratura restano nello studio: non cambiano dichiarazione, imposte né file.
+
 ## Cosa il programma NON fa
 - Non usa ne' conserva credenziali: l'invio reale passa da Entratel-Multifile (credenziali nella sua configurazione) o da Desktop Telematico. «Invia in PROVA (simulata)» non trasmette nulla.
 - Quadri o casi non coperti: rinunce, trust, beni esteri, agevolazioni diverse da prima casa e art. 25, rappresentanti di legatari, testamento estero. Testamento con eredi e legatari persone fisiche: supportato (controllo locale su dati sintetici). Selezionarli blocca la finalizzazione.

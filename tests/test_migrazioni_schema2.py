@@ -61,8 +61,8 @@ def archivio_050(base):
     return "pr_vecchia00001", "al_vecchio00001"
 
 
-def test_lo_schema_corrente_e_il_2_con_il_passo_dal_1():
-    assert AR.SCHEMA_VERSIONE == 2
+def test_lo_schema_corrente_ha_il_passo_dal_1():
+    assert AR.SCHEMA_VERSIONE >= 2          # dallo schema 3 (riscontri) l'archivio 0.5.0 fa due passi: test_migrazioni_schema3
     assert 1 in AR.MIGRAZIONI
 
 
@@ -70,7 +70,7 @@ def test_archivio_050_si_aggiorna_con_copia_e_dati_intatti(tmp_path):
     base = tmp_path / "dati"
     pid, aid = archivio_050(base)
     sv = Servizio(AR.Archivio(base))
-    assert AR.versione_db(base / "archivio.sqlite3") == 2
+    assert AR.versione_db(base / "archivio.sqlite3") == AR.SCHEMA_VERSIONE
     p = sv.leggi(pid)
     assert p["titolo"] == "Pratica 0.5.0" and p["revisione"] == 1
     assert p["dati"]["persone"][0]["cognome"] == "PROVA"
@@ -80,7 +80,7 @@ def test_archivio_050_si_aggiorna_con_copia_e_dati_intatti(tmp_path):
     with sv.arch.lettura() as c:
         assert c.execute("SELECT COUNT(*) FROM fonti").fetchone()[0] == 0
         assert c.execute("SELECT COUNT(*) FROM documenti_pagine").fetchone()[0] == 0
-    copie = [b for b in BK.elenco(sv.arch) if "prima-migrazione-1-2" in b["nome"]]
+    copie = [b for b in BK.elenco(sv.arch) if f"prima-migrazione-1-{AR.SCHEMA_VERSIONE}" in b["nome"]]
     assert len(copie) == 1
     assert AR.versione_db(BK.cartella_backup(sv.arch) / copie[0]["nome"] / "archivio.sqlite3") == 1
     AR.chiudi_connessioni(base)
@@ -123,5 +123,5 @@ def test_ripristino_di_una_copia_050_la_aggiorna(tmp_path):
     dest = AR.Archivio(tmp_path / "nuova")
     esito = dest.ripristina(sorg)
     assert esito.get("aggiornato_da_schema") == 1
-    assert AR.versione_db(tmp_path / "nuova" / "archivio.sqlite3") == 2
+    assert AR.versione_db(tmp_path / "nuova" / "archivio.sqlite3") == AR.SCHEMA_VERSIONE
     assert Servizio(AR.Archivio(tmp_path / "nuova")).leggi(pid)["titolo"] == "Pratica 0.5.0"

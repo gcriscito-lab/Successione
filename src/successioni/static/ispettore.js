@@ -136,6 +136,8 @@ function insDati(ins) {
   if (r.e) extra.append(boxAppunti(q, r));                                        // voce 10: nota interna della riga
   const fontiRiga = r.e ? boxFontiRiga(q, r) : null;                              // 12/12/2026: una sola riga «Fonti», niente segni sui campi
   if (fontiRiga) extra.append(fontiRiga);
+  const riscontriRiga = boxRiscontriRiga(q, r);                                   // quadratura: una riga chiusa «Riscontri», solo se ce ne sono
+  if (riscontriRiga) extra.append(riscontriRiga);
   if (extra.childElementCount) ins.append(extra);
   const az = h("div", { class: "az" }, h("button", { class: "pil", onclick: salvaTutto }, "Salva"));
   const supKey = q.coll + ':' + (r.e ? r.e.id : r.nuova.id);
@@ -277,7 +279,7 @@ function insControlli(ins) {
       h("ul", { class: "avvisi-elenco" }, gruppo.map(x => h("li", {}, h("span", {}, nomeDatoAvviso(x) + (uguali ? "" : ": " + x.messaggio)),
         x.quadro && x.percorso ? h("button", { class: "lk", onclick: () => vaiA(x) }, "Vai al dato") : null)))));
   }
-  const sezFonti = sezioneFontiControlli();
+  const sezFonti = sezioniRegistriControlli();   // fonti dei dati e quadratura (quadratura.js)
   if (!q.rilievi.length) { if (!el) ins.append(h("p", { class: "ok esito-ok" }, "Nessun rilievo: il file si può generare.")); if (sezFonti) ins.append(sezFonti); return; }
   const ul = h("ul", { class: "rl" });
   for (const r of q.rilievi) ul.append(h("li", {}, h("button", { onclick: () => vaiA(r) }, h("span", { class: "sigla" }, r.quadro), h("span", {}, h("div", {}, r.messaggio), rimedio(r), h("div", { class: "cod" }, r.codice + " · " + r.percorso)))));
@@ -490,7 +492,7 @@ async function insFile(dest) {
         'Riepilogo per gli eredi: beni, quote, passività e imposte, con gli stessi importi del file') : null,
       ex.generato ? linkAnteprima('/api/pratiche/' + pid + '/stampa?job=' + ex.job_id, 'Prospetto tecnico del file') : null));
   const invio = passo(5, 'Invio e ricevute', st.trasmissione.stato === 'trasmessa' && st.trasmissione.modalita !== 'simulata', { id: 'invioPratica' });
-  griglia.append(controlli, stato, fornitore, elaborati, controllo, stampa, invio, strumentiStudio(pid));
+  griglia.append(controlli, stato, fornitore, sezioneQuadraturaFile(pid), elaborati, controllo, stampa, invio, strumentiStudio(pid));
   await renderInvio(invio, ex, ct);
   // ricevute scaricate dal professionista: si cercano nella cartella dei download (15/11/2026)
   const trovate = h("div", { class: "ricevute-download" });

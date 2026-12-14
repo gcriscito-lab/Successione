@@ -85,6 +85,13 @@ def _documenti(sv, pid: str) -> tuple[list[tuple[str, bytes]], list[str]]:
             docs.append(("Dati e fonti (documento di lavoro dello studio)", prospetto_pdf(sv, pid)))
     except ErroreServizio as e:
         assenti.append(f"Dati e fonti: {e.messaggio}")
+    try:
+        # «Prospetto di quadratura»: solo se la pratica ha riscontri documentali (documento di lavoro dello studio)
+        n = sv.quadratura_sintesi(pid)["riscontri"]
+        if n["confermato"] or n["proposto"]:
+            docs.append(("Prospetto di quadratura (documento di lavoro dello studio)", sv.prospetto_quadratura_pdf(pid)))
+    except ErroreServizio as e:
+        assenti.append(f"Prospetto di quadratura: {e.messaggio}")
     return docs, assenti
 
 

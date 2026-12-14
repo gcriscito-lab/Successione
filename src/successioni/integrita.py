@@ -34,7 +34,7 @@ def verifica_copia(base: Path, versione: int) -> None:
         if c.execute('PRAGMA foreign_key_check').fetchone():
             raise ValueError('riferimenti del database non integri')
         # Verifica anche che siano presenti le tabelle attese, non soltanto user_version.
-        tabelle = ('pratiche', 'revisioni', 'richieste', 'job', 'allegati') + (('documenti_pagine', 'fonti') if versione >= 2 else ())
+        tabelle = ('pratiche', 'revisioni', 'richieste', 'job', 'allegati') + (('documenti_pagine', 'fonti') if versione >= 2 else ()) + (('riscontri',) if versione >= 3 else ())
         for nome in tabelle:
             c.execute(f'SELECT COUNT(*) FROM {nome}').fetchone()
         refs = list(c.execute('SELECT percorso,sha256,bytes FROM allegati'))

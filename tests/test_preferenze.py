@@ -17,7 +17,8 @@ def test_predefiniti():
     p = impostazioni.preferenze()
     assert p == {"pulizia_automatica": True, "pulizia_ore": 24, "avviso_visura_giorni": 90, "visura_blocca": False,
                  "mcp_sola_lettura": True,   # dal 11/12/2026 Claude parte in sola lettura
-                 "fonti_bloccano": False, "mcp_testo_documenti": True}   # 12/12/2026: fonte del dato
+                 "fonti_bloccano": False, "mcp_testo_documenti": True,   # 12/12/2026: fonte del dato
+                 "quadratura_soglia_centesimi": 100}                     # 12/12/2026: quadratura, tolleranza di 1,00 euro
 
 
 def test_salvataggio_parziale_conserva_le_altre_e_il_resto_del_file(tmp_path):

@@ -215,8 +215,11 @@ class AllegatiMixin:
     @staticmethod
     def _citato_come_fonte(c, allegato_id: str) -> list[str]:
         """Percorsi dei dati che citano il documento come fonte (escluse le fonti rifiutate o superate)."""
-        return [x["percorso"] for x in c.execute(
+        citato = [x["percorso"] for x in c.execute(
             "SELECT DISTINCT percorso FROM fonti WHERE allegato_id=? AND stato IN ('proposta','confermata')", (allegato_id,))]
+        # anche i riscontri documentali della quadratura (proposti o confermati) citano il documento
+        return citato + [f"riscontro {x['tipo']} (pagina {x['pagina']})" for x in c.execute(
+            "SELECT tipo, pagina FROM riscontri WHERE allegato_id=? AND stato IN ('proposto','confermato')", (allegato_id,))]
 
     def _cancella_in(self, c, r, sostituto: str | None = None) -> None:
         """Cancellazione della riga e (se l'impronta non serve piu') del file, dentro la transazione ``c``.
@@ -226,12 +229,14 @@ class AllegatiMixin:
         citano). Le fonti rifiutate o superate del documento e il testo delle sue pagine si cancellano con lui."""
         if sostituto:
             c.execute("UPDATE fonti SET allegato_id=? WHERE allegato_id=?", (sostituto, r["id"]))
+            c.execute("UPDATE riscontri SET allegato_id=? WHERE allegato_id=?", (sostituto, r["id"]))
         else:
             citato = self._citato_come_fonte(c, r["id"])
             if citato:
-                raise DatiNonValidi("il documento e' citato come fonte di alcuni dati: togli prima quelle fonti",
-                                    allegato_id=r["id"], dati=citato)
+                raise DatiNonValidi("il documento e' citato come fonte di alcuni dati o da riscontri della quadratura: togli "
+                                    "prima quelle fonti e rifiuta quei riscontri", allegato_id=r["id"], dati=citato)
             c.execute("DELETE FROM fonti WHERE allegato_id=?", (r["id"],))
+            c.execute("DELETE FROM riscontri WHERE allegato_id=?", (r["id"],))
         c.execute("DELETE FROM documenti_pagine WHERE allegato_id=?", (r["id"],))
         c.execute("DELETE FROM allegati WHERE id=?", (r["id"],))
         if self._impronta_in_uso(c, r["sha256"]):

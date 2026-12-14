@@ -125,7 +125,7 @@ async function run(page, url = "http://127.0.0.1:8813/?t=t0k") {
   await page.waitForSelector("#documentiLavoro li");
   assert.match(await page.textContent("#documentiLavoro"), /lettera_banca\.pdf.*2 pagine, testo leggibile/);
   assert.match(await page.textContent("#documentiLavoro"), /non entrano nel file/);
-  const altrove = await page.evaluate(() => [...document.querySelectorAll("#vista section.grp:not(#documentiLavoro)")].some(s => /lettera_banca/.test(s.textContent)));
+  const altrove = await page.evaluate(() => [...document.querySelectorAll("#vista section.grp:not(#documentiLavoro):not(#riscontriDocumenti)")].some(s => /lettera_banca/.test(s.textContent)));
   assert.equal(altrove, false, "il documento di lavoro non e' fra i file del quadro EG");
 
   // prospetto in PDF e dichiarazione invariata (a parte il valore cambiato di proposito)
@@ -143,7 +143,7 @@ async function run(page, url = "http://127.0.0.1:8813/?t=t0k") {
   assert.deepEqual(errori, []);
   return { esito: "passato", ambito: "GUI locale, dati sintetici", pratica: scelta.pid };
 }
-module.exports = { run };
+module.exports = { run, pdfSintetico };
 if (require.main === module) (async () => {
   const { chromium } = require("playwright");
   const browser = await chromium.launch({ headless: true });
