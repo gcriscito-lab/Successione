@@ -1,6 +1,6 @@
 Novità del programma (le più recenti in alto)
 
-12 dicembre 2026 — quadratura con i documenti (ramo `riconciliazione`, non ancora in una versione)
+14 dicembre 2026 — quadratura con i documenti (dopo la 0.6.1, non ancora in un pacchetto)
 - Riscontri documentali: nella pagina dei documenti (quadro EG), sotto i documenti di lavoro, si registra ciò che un
   documento dice (saldo di un conto, titolo o fondo, intestazione di un immobile, passività, valore di un altro bene, eredi
   e legatari, dati del defunto e del decesso), con documento, pagina ed estratto, e si collega ai righi che lo dichiarano.
@@ -18,12 +18,63 @@ Novità del programma (le più recenti in alto)
 - Claude (MCP) può leggere riscontri e quadratura e proporre un riscontro; non lo conferma, non lo rifiuta e non lo collega.
   In sola lettura non propone. Un riscontro proposto non entra nei confronti finché il professionista non lo conferma.
 - Riscontri e quadratura sono un registro dello studio: non cambiano la dichiarazione, le imposte né il file.
-- Per aggiornare: alla prima apertura l'archivio passa al formato 3 (copia di sicurezza fatta prima); la 0.6.0 non apre
-  un archivio aggiornato.
+- Per aggiornare: alla prima apertura l'archivio passa al formato 3 (copia di sicurezza fatta prima); la 0.6.0 e la
+  0.6.1 non aprono un archivio aggiornato.
 - Non fatto: nessun collegamento con «Carica visura» (i riscontri sulle visure si inseriscono a mano o li propone Claude);
   nessun pulsante «Crea riscontro da questa fonte»; un riscontro confermato non diventa da solo fonte del dato; nessuna
   registrazione nel programma di chi ha visto la quadratura (si firma il prospetto); un riscontro non si modifica: si toglie
   e se ne aggiunge uno nuovo.
+
+13 dicembre 2026 — versione 0.6.1
+Contiene le due voci qui sotto (schermate della 0.6; pulsanti per archiviare e per la dichiarazione sostitutiva) e quanto
+elencato in questa voce. Imposte, regole di calcolo e file telematico non cambiano: la data delle regole resta l'11 dicembre
+2026. L'archivio resta nel formato della 0.6.0: nessuna conversione all'apertura.
+
+Per aggiornare dalla 0.6.0: Installa.cmd dal nuovo pacchetto. Prima di sostituire il programma fa una copia di sicurezza
+dell'archivio; pratiche, impostazioni e configurazione restano.
+
+Anche in questa versione
+- Nel pacchetto, cartella docs: «LIMITI_NOTI.md» (che cosa il programma non fa ancora e quali prove mancano), «NOVITA.md»
+  (questa pagina) e «LICENZE_TERZI.txt» (licenze dei componenti inclusi e dei programmi da installare a parte).
+- Prove nuove, senza cambiare il programma: dichiarazione sostitutiva con un documento convertito in PDF/A; pagina iniziale
+  aperta mentre lo stato delle pratiche si sta ancora calcolando all'avvio; ripristino di una copia di sicurezza fatta
+  dalla 0.5.0.
+
+Limiti aperti
+- Restano quelli della versione 0.6.0 (vedi anche «LIMITI_NOTI.md»).
+
+13 dicembre 2026 — schermate della 0.6 (dopo la 0.6.0, non ancora in un pacchetto)
+- Pagina iniziale: in fondo a ogni riga il menu «Azioni» con «Duplica la pratica…» ed «Elimina la pratica…», senza aprire
+  la pratica. La copia resta nell'elenco; per eliminare si scrive il titolo, come dal menu della pratica.
+- Dati generali: nuovo gruppo con le caselle del frontespizio legge straniera, eventi eccezionali, data dell'opzione
+  art. 24-bis, beneficio d'inventario e residenza estera del defunto. Si apre da solo se una è già compilata.
+- Testi corretti sulla sostitutiva: il codice 3 è gestito (il file contiene il frontespizio e il quadro EG); la scheda non dice
+  più che i dati della dichiarazione precedente non si possono gestire.
+- Pannello della riga: il titolo con «Chiudi» resta in alto e «Salva»/«Elimina riga» restano in basso mentre si scorrono i
+  campi. Un'etichetta che non sta sulla sua riga passa alla forma breve («Cod. amm.», «Data visura») invece di finire con
+  «…»; il nome intero resta nel suggerimento. Gli importi si leggono con i separatori («126.000», «1.000,00»), anche nella
+  formula del valore catastale. Correggendo una cifra i separatori spariscono («126.000» meno uno zero dà «12600», non
+  «126.00»); uscendo dal campo tornano.
+- Quadri degli immobili: titolo breve («Terreni», «Fabbricati», «Terreni tavolari», «Fabbricati tavolari») con il nome
+  ufficiale sotto.
+- Scadenza accanto al nome della pratica più breve («Entro il 10/03/2027 · 87 gg»); la frase intera è nel suggerimento.
+- Barra di stato: i punti da sistemare per il file sono in rosso con il segno «!», distinti dalle modifiche non salvate e
+  dagli avvisi.
+- Griglia delle quote: a 1366 punti di larghezza la colonna «Esito» resta visibile senza scorrere.
+
+12 dicembre 2026 — pulsanti per archiviare e per la dichiarazione sostitutiva (dopo la 0.6.0, non ancora in un pacchetto)
+- Archiviare una pratica: in «File e invio», nuova sezione «Dopo la presentazione», pulsante «Archivia la pratica» (anche
+  nel menu «Operazioni» dei quadri e, per le pratiche completate, accanto a «Nessuna» nella pagina iniziale). La pratica esce
+  dall'elenco «Tutte» e dai conteggi delle pratiche da lavorare e si trova con il filtro «Archiviate»; cercando un nome
+  compare anche in «Tutte», segnata «Archiviata il …». Non cambia i dati: file, controlli e invii restano validi e la pratica
+  resta modificabile. «Riporta fra le pratiche attive» annulla.
+- Preparare la dichiarazione sostitutiva: pulsante «Prepara la dichiarazione sostitutiva…» nella stessa sezione e nel menu
+  «Operazioni». Si sceglie il codice (1, 2, 3 o «lo scelgo dopo») e il titolo; si crea una NUOVA pratica, quella di partenza
+  non cambia. Alla fine una finestra elenca cosa il programma ha compilato e da dove l'ha preso, cosa resta da compilare o
+  verificare e perché, i riferimenti dell'invio e delle ricevute, quanti allegati ha copiato; poi «Apri la nuova pratica».
+- Con il codice 3 (sola documentazione) il file contiene solo il frontespizio e il quadro EG; non si calcolano imposte, come prima.
+- Da collaudare: sostitutiva preparata da una pratica realmente registrata e inviata (provata solo con dati di fantasia e
+  senza invio).
 
 12 dicembre 2026 — versione 0.6.0
 Contiene tutte le novità dopo la 0.5.0, descritte qui sotto con la loro data, più quelle elencate in questa voce. Imposte,

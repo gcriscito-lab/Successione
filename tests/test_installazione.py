@@ -389,6 +389,42 @@ def test_montaggio_pacchetto_offline_struttura_e_file_windows(tmp_path):
     assert any("impronta diversa" in p for p in PKG.verifica(out, con_wheel=False))
 
 
+def test_licenze_terzi_dai_metadati_delle_librerie(tmp_path):
+    """Pacchetti venduti: elenco delle licenze dei componenti inclusi, letto dai metadati (nessuna licenza indovinata)."""
+    cfg = json.loads(PKG.VERSIONI.read_text(encoding="utf-8"))
+    sp = tmp_path / "pkg" / "python" / "Lib" / "site-packages"
+    for nome, intestazioni, file_lic in (
+            ("alfa", "License-Expression: MIT\n", {"licenses/LICENSE": "MIT"}),
+            ("beta_lib", "Classifier: License :: OSI Approved :: BSD License\n", {"LICENSE.txt": "BSD"}),
+            ("gamma", "License: UNKNOWN\n", {})):
+        d = sp / f"{nome}-1.0.dist-info"
+        d.mkdir(parents=True)
+        (d / "METADATA").write_text(f"Metadata-Version: 2.4\nName: {nome}\nVersion: 1.0\n{intestazioni}\n", encoding="utf-8")
+        for rel, testo in file_lic.items():
+            (d / rel).parent.mkdir(parents=True, exist_ok=True)
+            (d / rel).write_text(testo, encoding="utf-8")
+    testo, voci = PKG.licenze_terzi(sp, cfg)
+    assert [(v["nome"], v["licenza"]) for v in voci] == [
+        ("alfa", "MIT"), ("beta_lib", "BSD License"), ("gamma", "non dichiarata nei metadati: vedere i file indicati")]
+    assert voci[0]["testi"] == ["python/Lib/site-packages/alfa-1.0.dist-info/licenses/LICENSE"]
+    assert f"Python {cfg['python']['versione']}" in testo and "OFL-1.1" in testo
+    assert "Ghostscript - AGPL-3.0" in testo.replace("\r\n", "\n")      # componente esterno dichiarato, non incluso
+    assert "\n" not in testo.replace("\r\n", "")                         # righe CRLF, leggibile col Blocco note
+
+
+def test_verifica_segnala_licenza_mancante(tmp_path):
+    cfg = json.loads(PKG.VERSIONI.read_text(encoding="utf-8"))
+    out = tmp_path / "dist" / "Successioni-prova-win64"
+    PKG.assembla(out, _embed_finto(tmp_path), cfg, None, None, con_wheel=False)
+    assert (out / "docs" / PKG.FILE_LICENZE).exists()
+    for n in ("LIMITI_NOTI.md", "NOVITA.md"):
+        assert (out / "docs" / n).exists(), n
+    man = json.loads((out / "MANIFEST.json").read_text(encoding="utf-8"))
+    man["wheel"] = [{"nome": "libreria_senza_licenza", "versione": "1", "sha256": "x"}]
+    (out / "MANIFEST.json").write_text(json.dumps(man), encoding="utf-8")
+    assert any("licenza non elencata" in p and "libreria_senza_licenza" in p for p in PKG.verifica(out))
+
+
 def test_cmd_e_ps1_solo_ascii_e_riferimenti_esistenti():
     for n in PKG.FILE_RADICE:
         testo = (WIN / n).read_text(encoding="utf-8")

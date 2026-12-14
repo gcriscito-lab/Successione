@@ -7,3 +7,5 @@ fonti/** -text
 # Evidenze del controllo: identita' byte per byte e SHA-256 anche su Windows.
 tests/fixture_telematico/controllo_20261101/** -text
 src/successioni/collegamenti/fixture/controllo_reale_20261101/** -text
+# Copia di sicurezza della 0.5.0 per la prova di ripristino: byte per byte (impronte SHA-256 nel database).
+tests/fixture_copia_050/copia/** -text

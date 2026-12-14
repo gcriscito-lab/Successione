@@ -191,6 +191,10 @@ details.altri .gh { margin-top:var(--s-15); }
 .sb .ok { color:var(--ok); } .sb .am { color:var(--am); } .sb .arch { font-weight:600; }
 .sb button { border:0; background:none; padding:0; color:var(--er); font-weight:600; font-size:var(--fs-s); }
 .sb button.am { color:var(--am); }
+/* G6: blocchi del file nella barra di stato, rossi e con il segno «!» */
+.sb button.blocco-file { color:var(--er); } .sb button.blocco-file::before { content:"!"; display:inline-grid; place-items:center;
+  width:1.15em; height:1.15em; margin-right:var(--s-1); border-radius:50%; background:var(--er); color:var(--su-er); font-size:.85em; font-weight:700; }
+.sb .er { color:var(--er); font-weight:600; }
 .sb button.claude { color:var(--t2); font-weight:500; } .sb button.claude:hover { color:var(--t); text-decoration:underline; }
 
 dialog { border:0; border-radius:var(--r2); padding:0; width:min(640px,94vw); background:var(--solido); color:var(--t); box-shadow:0 0 0 1px var(--sep-f), 0 24px 60px -12px rgba(10,20,18,.4); }
@@ -382,6 +386,16 @@ label > input.cf { display:block; margin-top:var(--s-1); }
 
 /* ---------- Report grafica e layout 07/11/2026 ---------- */
 .ins-testa { display:flex; align-items:baseline; gap:var(--s-2); } .ins-testa h3 { flex:1; min-width:0; overflow-wrap:anywhere; }
+/* G1 (13/12/2026): nel pannello della riga il titolo con «Chiudi» resta in alto e «Salva»/«Elimina riga» in basso mentre si
+   scorrono i campi. Il pannello scorre dentro il proprio riquadro: i margini negativi coprono il suo spazio interno. */
+.ins { --ins-pad:var(--s-4); }
+@media (min-width:961px) and (max-width:1440px) { .ins { --ins-pad:var(--s-3); } }
+@media (min-width:961px) {
+  .ins > .ins-testa { position:sticky; top:calc(-1 * var(--ins-pad)); z-index:3; background:inherit;
+    margin-top:calc(-1 * var(--ins-pad)); padding-top:var(--ins-pad); box-shadow:0 1px 0 var(--sep); }
+  .ins > .az { position:sticky; bottom:calc(-1 * var(--ins-pad)); z-index:3; background:inherit;
+    margin-bottom:calc(-1 * var(--ins-pad)); padding:var(--s-2) 0 var(--ins-pad); box-shadow:0 -1px 0 var(--sep); }
+}
 .chiudi-ins { flex:none; }
 /* colonne fisse e riga dei totali */
 th.fissa-sx, td.fissa-sx { position:sticky; left:0; z-index:1; background:var(--solido); box-shadow:inset -1px 0 0 var(--sep); }
@@ -611,6 +625,9 @@ table.tab-pratiche { width:100%; border-collapse:collapse; background:var(--soli
 .tab-pratiche td { white-space:normal; max-width:none; padding:var(--s-2) var(--s-3); vertical-align:middle; border-top:1px solid var(--sep); }
 .tab-pratiche tbody tr:hover td { background:color-mix(in srgb, var(--blu-t) 45%, transparent); }
 .tab-pratiche tr.completata td { color:var(--t2); }
+/* 0.6: pratiche archiviate (filtro «Archiviate», o «Tutte» con un testo cercato) e comando «Archivia» accanto a «Nessuna» */
+.tab-pratiche tr.archiviata td { color:var(--t2); background:var(--grigio); }
+.c-azione .lk.azione-archivio { padding:0; font-size:var(--fs-m); }
 .apri-pratica { border:0; background:none; padding:0; text-align:left; display:flex; flex-direction:column; gap:1px; color:inherit; max-width:100%; }
 .tab-pratiche td .apri-pratica .tit { color:var(--t); }
 .apri-pratica .tit { font-weight:700; overflow-wrap:anywhere; }
@@ -699,6 +716,9 @@ input.cf { min-height:2.2rem; }
 /* titolo del quadro: sigla in casella come nella barra laterale */
 .testa-quadro h1.con-sigla { display:flex; align-items:center; gap:var(--s-3); }
 .testa-quadro h1 .testo-titolo { min-width:0; overflow:hidden; text-overflow:ellipsis; }
+/* G2: nome breve del quadro con il nome ufficiale sotto */
+.testa-quadro h1 .titolo-breve { display:flex; flex-direction:column; line-height:1.15; }
+.testa-quadro h1 .nome-ufficiale { font-size:var(--fs-s); font-weight:400; color:var(--t2); overflow:hidden; text-overflow:ellipsis; }
 .sigla-titolo { flex:none; min-width:2.6rem; height:2rem; padding:0 var(--s-15); border-radius:var(--r0); display:inline-grid; place-items:center;
   font-family:var(--f-mono); font-size:var(--fs-base); font-weight:700; letter-spacing:.04em; color:var(--su-acc); background:var(--blu); }
 /* riga sotto il titolo: conteggio e stato di lavorazione allineati, senza rientri */
@@ -719,6 +739,13 @@ th { overflow:hidden; text-overflow:ellipsis; }
 /* elenco: testo a grandezza piena, colonne stabili, intestazioni leggibili */
 .tab-pratiche { table-layout:fixed; }
 .tab-pratiche .k-pratica { width:30%; } .tab-pratiche .k-termine { width:14rem; } .tab-pratiche .k-avanz { width:10.5rem; }
+/* F12 (13/12/2026): menu «Azioni» in fondo alla riga (Duplica, Elimina); visibile al passaggio o con il focus */
+.tab-pratiche .k-menu { width:6.5rem; }
+.tab-pratiche td.c-menu { text-align:right; vertical-align:middle; overflow:visible; }
+table.tab-pratiche:has(details.menu-riga[open]) { overflow:visible; }   /* il menu aperto non resta tagliato dagli angoli */
+.menu-riga > summary { padding:var(--s-1) var(--s-2); font-size:var(--fs-s); }
+.menu-riga .menu-op { min-width:220px; }
+.tab-pratiche tr:not(:hover):not(:focus-within) .menu-riga:not([open]) > summary { opacity:.45; }
 .tab-pratiche th { font-size:var(--fs-m); color:var(--t); padding:var(--s-2) var(--s-4); }
 .tab-pratiche td { padding:var(--s-3) var(--s-4); vertical-align:top; }
 .apri-pratica { gap:var(--s-05); }
@@ -865,6 +892,8 @@ dialog .campo .aspetto-griglia[role=group] > label.chk input { margin:0; }
 .rg.rg-stato { grid-template-columns:10.5rem minmax(0,1fr); }                                             /* B18 */
 .file-griglia select { max-width:24rem; }
 .ins .campi-scheda .rg > label { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }          /* B04 */
+/* G10 (13/12/2026): l'etichetta che non sta sulla riga usa la forma breve (ispettore.js etichetteBrevi), il nome intero e' nel suggerimento */
+.ins .rg > label.usa-breve .et-intera { display:none; } .ins .rg > label.usa-breve .et-breve { display:inline; }
 :is(.gruppo-opzionale, .riquadro-calc + div) .grp > .rg { grid-template-columns:minmax(14rem, 30%) minmax(0, 34rem); }   /* B03 */
 
 /* Lotto 4: coerenza fra schede e quadri */
@@ -1131,6 +1160,14 @@ input.cella-quota[aria-invalid="true"] { border-color:var(--er); box-shadow:0 0 
 .tab-griglia .ag-cella { display:inline-block; width:1.2em; text-align:left; margin-left:var(--s-1); font-size:var(--fs-s); font-weight:600; color:var(--blu); }
 .tab-griglia .c-somma { font-variant-numeric:tabular-nums; font-weight:600; }
 .tab-griglia .c-esito { white-space:nowrap; } .tab-griglia .c-esito .lk { margin-left:var(--s-2); }
+/* G8 (13/12/2026): a 1366 px la colonna «Esito» finiva fuori dal riquadro. Fino a 1440 px il bene si accorcia prima, le
+   intestazioni lunghe («Quota del defunto») vanno a capo e il collegamento sotto l'esito scende alla riga successiva. */
+.tab-griglia thead th { white-space:normal; vertical-align:bottom; }
+@media (max-width:1440px) {
+  .tab-griglia td.c-bene { max-width:16rem; }
+  .tab-griglia th.c-sogg { max-width:8rem; }
+  .tab-griglia .c-esito { white-space:normal; } .tab-griglia .c-esito .lk { display:block; margin:var(--s-05) 0 0; }
+}
 .tab-griglia .sigla-riga { display:inline-block; min-width:2.2em; margin-right:var(--s-2); font-size:var(--fs-s); font-weight:600; color:var(--t2); }
 .tab-griglia tr.riga-doppia td { color:var(--t2); }
 .nota-griglia { margin-top:var(--s-2); font-size:var(--fs-s); }
@@ -1216,6 +1253,12 @@ mark.fonte-estratto { background:var(--am-t); color:inherit; outline:2px solid v
 .fonti-controlli h4 { margin:var(--s-2) 0 var(--s-1); font-size:var(--fs-s); }
 .fonti-gruppo { display:flex; align-items:center; gap:var(--s-2); margin-top:var(--s-15); }
 @media (max-width:960px) { .fonte-corpo { flex-direction:column; overflow:auto; } .fonte-doc { border-right:0; min-height:60vh; } }
+
+/* 0.6: riepilogo della dichiarazione sostitutiva preparata */
+.dlg-sostitutiva { max-width:44rem; }
+.dlg-sostitutiva h3 { margin:var(--s-4) 0 var(--s-1); font-size:var(--fs-base); }
+.sost-elenco { margin:0; padding-left:var(--s-5); } .sost-elenco li { margin:var(--s-15) 0; } .sost-elenco .mut { font-size:var(--fs-m); }
+
 /* Quadratura (quadratura.js): sezione chiusa in File e invio, riscontri nei documenti, riga nei Controlli */
 .quadratura-file > .quadratura-corpo { padding:var(--s-2) var(--s-3); }
 .quadratura-dettagli > summary { cursor:pointer; font-weight:600; }

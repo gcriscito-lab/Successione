@@ -21,6 +21,26 @@ function renderIns() {
   if (!S.P || S.sel === 'FILE') return;
   if (S.riga) ins.append(h("button", { class: "lk solo-mobile", onclick: tornaTabella }, "↑ Torna alla tabella"));
   insDati(ins);
+  requestAnimationFrame(() => etichetteBrevi(ins));   // dopo i pulsanti «?» (layout.js aggiungiAiuti, in un microtask), prima del disegno
+}
+/* G10 (13/12/2026): un'etichetta della scheda che non sta sulla sua riga («Codice comune amministrativo», «Data della visura
+   catastale») passa alla forma breve gia' prevista per la densita' compatta («Cod. amm.», «Data visura») invece di finire con
+   «…»; il nome intero resta nel suggerimento. Le etichette restano su una riga (B04). Si ricontrolla se il pannello cambia
+   larghezza. */
+function etichetteBrevi(ins) {
+  for (const l of ins.querySelectorAll(".campi-scheda .rg > label")) {
+    if (!l.querySelector(".et-breve")) continue;
+    l.classList.remove("usa-breve");
+    if (l.offsetParent && l.scrollWidth > l.clientWidth + 1) l.classList.add("usa-breve");
+  }
+}
+if (typeof ResizeObserver === "function") {
+  let largh = 0;
+  const oss = new ResizeObserver(voci => { const w = Math.round(voci[0].contentRect.width); if (w !== largh) { largh = w; etichetteBrevi(voci[0].target); } });
+  const avvia = () => { const ins = document.getElementById("ins"); if (ins) oss.observe(ins); };
+  // i caratteri caricati dopo il primo disegno cambiano la larghezza delle etichette
+  if (document.fonts) document.fonts.addEventListener("loadingdone", () => { const ins = document.getElementById("ins"); if (ins) etichetteBrevi(ins); });
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", avvia); else avvia();
 }
 /* Controlla, barra in basso e avvisi del quadro portano qui: in cima a «File e invio», con «Vai al dato» per ogni voce. */
 function vaiControlli() {
@@ -193,8 +213,9 @@ function renderStrutturati(ins, q, r) {
     altri = h('details', { class: 'altri', open: pieno || S.altriAperti ? '' : null, ontoggle: ev => { S.altriAperti = ev.target.open; } },
       h('summary', {}, 'Altri dati del bene'));
     const vp = (S.schema.strutturati || {})['beni.valore_prec_succ'];
-    const inp = h('input', { id: 'vps_' + id, class: 'num', autocomplete: 'off', 'aria-label': vp.etichetta, value: mostra('importo', valore('valore_prec_succ')),
+    const inp = h('input', { id: 'vps_' + id, class: 'num', autocomplete: 'off', 'aria-label': vp.etichetta, value: mostra('importo', valore('valore_prec_succ'), true),
       oninput: ev => scrivi('valore_prec_succ', leggi('importo', ev.target.value)) });
+    separatoriImporto(inp);
     altri.append(h('h3', {}, 'Precedenti successioni o donazioni'), h('div', { class: 'rg' + (vp.aiuto ? ' con-aiuto' : '') }, h('label', { for: 'vps_' + id, title: [vp.etichetta, vp.aiuto].filter(Boolean).join('. ') }, vp.etichetta), h('div', {}, inp, h('div', { class: 'mut aiuto-voce' }, vp.aiuto))));
   }
   if (q.coll === 'persone') {
@@ -492,7 +513,18 @@ async function insFile(dest) {
         'Riepilogo per gli eredi: beni, quote, passività e imposte, con gli stessi importi del file') : null,
       ex.generato ? linkAnteprima('/api/pratiche/' + pid + '/stampa?job=' + ex.job_id, 'Prospetto tecnico del file') : null));
   const invio = passo(5, 'Invio e ricevute', st.trasmissione.stato === 'trasmessa' && st.trasmissione.modalita !== 'simulata', { id: 'invioPratica' });
-  griglia.append(controlli, stato, fornitore, sezioneQuadraturaFile(pid), elaborati, controllo, stampa, invio, strumentiStudio(pid));
+  // 0.6 (12/12/2026): dopo la presentazione la pratica si archivia o se ne prepara la sostitutiva (comandi anche nel menu Operazioni)
+  const arch = archiviataIl(pid), trasmessa = st.trasmissione.stato === 'trasmessa' && st.trasmissione.modalita !== 'simulata';
+  const dopo = h('section', { class: 'grp dopo-presentazione', id: 'dopoPresentazione' }, h('h2', {}, 'Dopo la presentazione'),
+    h('p', { class: 'mut' }, 'Se la dichiarazione presentata va corretta, prepara la sostitutiva: è una nuova pratica, questa resta com’è. ' +
+      'Quando la pratica è conclusa puoi archiviarla: esce dall’elenco delle pratiche da lavorare ma resta nell’archivio e si può modificare.'),
+    arch ? h('p', { class: 'nota stretta', id: 'praticaArchiviata' }, 'Pratica archiviata il ' + dataIt(String(arch).slice(0, 10)) + '.') : null,
+    trasmessa ? null : h('p', { class: 'mut piccolo' }, 'Per questa pratica il programma non ha registrato un invio vero: nella sostitutiva le imposte già versate andranno indicate a mano.'),
+    h('div', { class: 'az' },
+      h('button', { type: 'button', class: 'gh', id: 'bSostitutiva', onclick: preparaSostitutiva }, 'Prepara la dichiarazione sostitutiva…'),
+      h('button', { type: 'button', class: 'gh', id: 'bArchivia', onclick: () => archiviaPratica(pid, !arch, S.P.titolo) },
+        arch ? 'Riporta fra le pratiche attive' : 'Archivia la pratica')));
+  griglia.append(controlli, stato, fornitore, sezioneQuadraturaFile(pid), elaborati, controllo, stampa, invio, dopo, strumentiStudio(pid));
   await renderInvio(invio, ex, ct);
   // ricevute scaricate dal professionista: si cercano nella cartella dei download (15/11/2026)
   const trovate = h("div", { class: "ricevute-download" });
