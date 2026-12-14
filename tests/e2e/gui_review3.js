@@ -105,7 +105,10 @@ async function run(page, url = "http://127.0.0.1:8813/?t=t0k") {
   const riga = page.locator("#elencoPratiche tr", { hasText: "Review3 decorrenza e2e" });
   assert.match(await riga.locator(".c-term .pz").textContent(), /dalla decorrenza$/);
   assert.match(await riga.locator(".c-term").getAttribute("title"), /Termine del 01\/03\/2027, dalla decorrenza del 01\/03\/2026/);
-  assert.match(await page.textContent("#elencoPratiche .lk-azione.problema"), /correggi/);
+  // la riga simulata (invio rifiutato) fra quelle da correggere: un'altra pratica delle prove precedenti puo' essere davvero
+  // «Da correggere» e venire prima nell'elenco (ordine per termine), quindi non si guarda solo la prima
+  const daCorreggere = await page.$$eval("#elencoPratiche .lk-azione.problema", l => l.map(x => x.textContent));
+  assert.ok(daCorreggere.some(t => /Invio rifiutato: correggi/.test(t)), daCorreggere.join(" | "));
   assert.ok(await page.locator("#elencoPratiche .tm.problema").count() >= 1, "tappa da correggere evidenziata");
   assert.equal(await page.locator("#elencoPratiche tbody tr").count(), await page.evaluate(() => S.pratiche.length), "tutte le pratiche nell'elenco");
   await page.unroute("**/api/cruscotto*");
