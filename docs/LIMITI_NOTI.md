@@ -65,6 +65,16 @@ Imposte e pagamenti
   le pagine con piu' moduli sono da verificare.
 - Limite di 40 MB della fornitura: stimato localmente; il calcolo del canale reale e' da collaudare.
 
+## Quadratura con i documenti
+
+- Confronta la pratica solo con i riscontri inseriti a mano o proposti da Claude e confermati: il programma non legge i
+  dati dai documenti. Le visure caricate con «Carica visura» non diventano riscontri da sole.
+- Il criterio di arrotondamento all'euro del «Valore» dei righi non e' nelle fonti: una differenza entro la tolleranza
+  (1,00 euro per importo, modificabile) e' solo «di arrotondamento» (`docs/regole/dubbio_arrotondamento.md` §9).
+- Il valore degli immobili non si confronta con un documento: degli immobili si confrontano intestatari, diritto e quota.
+- La quadratura non blocca la generazione del file e non e' un controllo dell'Agenzia.
+- Un riscontro non si modifica dall'interfaccia: si toglie e se ne aggiunge uno nuovo.
+
 ## Fuori dal programma
 
 - Nessuna intelligenza artificiale interna: un assistente esterno (Claude) puo' lavorare sulle pratiche tramite MCP, ma
