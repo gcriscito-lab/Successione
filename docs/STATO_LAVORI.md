@@ -1,5 +1,12 @@
-# Stato dei lavori (aggiornato 2026-12-13)
+# Stato dei lavori (aggiornato 2026-12-14)
 
+
+## Versione 0.7.0 (2026-12-14, ramo `rilascio-0.7`)
+- Unisce: `riconciliazione` a `c156cf5` (dc20792 quadratura con i documenti, 6a0d322 unione della 0.6.1 c28019e, ae26120
+  prova del ripristino 0.5.0 con lo schema corrente, c156cf5 limiti noti della quadratura).
+- Regole: `VERSIONE_REGOLE` invariata (2026-12-11); file telematico invariato (`formati.arrotonda_euro` usata solo dalla
+  quadratura). Archivio: `SCHEMA_VERSIONE = 3` (passo 2->3, copia `prima-migrazione-2-3`); la 0.6.x non apre un archivio
+  aggiornato.
 ## Quadratura con i documenti (2026-12-12, ramo `riconciliazione`: commit `dc20792` da `v0.6.0`, poi unita la `v0.6.1`)
 - Analisi e scelte: `docs/PROPOSTE_riconciliazione.md` (§13: scelte adottate per le domande rimaste senza risposta).
 - Da mettere nella 0.7 (non ancora in un pacchetto). Archivio: `SCHEMA_VERSIONE = 3` (la 0.6.1 era ancora a 2); `MIGRAZIONI = {1: _passo_1_2, 2: _passo_2_3}` (tabella `riscontri`), copia

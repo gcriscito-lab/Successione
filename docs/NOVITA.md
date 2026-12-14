@@ -1,6 +1,18 @@
 Novità del programma (le più recenti in alto)
 
-14 dicembre 2026 — quadratura con i documenti (dopo la 0.6.1, non ancora in un pacchetto)
+14 dicembre 2026 — versione 0.7.0
+Contiene la voce qui sotto (quadratura con i documenti) e tutto quello della 0.6.1. Imposte, regole di calcolo e file
+telematico non cambiano: la data delle regole resta l'11 dicembre 2026.
+
+Per aggiornare dalla 0.6.1 o dalla 0.6.0: Installa.cmd dal nuovo pacchetto. Prima di sostituire il programma fa una copia di
+sicurezza dell'archivio; pratiche, impostazioni e configurazione restano. Attenzione: alla prima apertura l'archivio passa
+al formato 3 (con una copia di sicurezza fatta prima) e da quel momento la 0.6.0 e la 0.6.1 non lo aprono più. Per tornare
+indietro si ripristina la copia fatta prima dell'aggiornamento; le modifiche successive si perdono.
+
+Limiti aperti
+- Restano quelli della versione 0.6.1, più i «Non fatto» della quadratura qui sotto (vedi anche «LIMITI_NOTI.md»).
+
+14 dicembre 2026 — quadratura con i documenti
 - Riscontri documentali: nella pagina dei documenti (quadro EG), sotto i documenti di lavoro, si registra ciò che un
   documento dice (saldo di un conto, titolo o fondo, intestazione di un immobile, passività, valore di un altro bene, eredi
   e legatari, dati del defunto e del decesso), con documento, pagina ed estratto, e si collega ai righi che lo dichiarano.

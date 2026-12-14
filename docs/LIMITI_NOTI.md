@@ -1,8 +1,8 @@
-# Successioni: cosa fa e cosa non fa ancora (versione 0.6)
+# Successioni: cosa fa e cosa non fa ancora (versione 0.7)
 
 Pagina per chi valuta il programma prima di usarlo o di acquistarlo. Riassume `docs/MATRICE_COPERTURA.md` (il dettaglio con
 fonti e prove) senza aggiungere regole: dove questa pagina e la matrice non coincidono, vale la matrice. Aggiornata il
-13/12/2026.
+14/12/2026.
 
 ## Come si comporta con un caso non gestito
 
