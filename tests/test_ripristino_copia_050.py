@@ -68,10 +68,11 @@ def test_ripristino_da_comando_e_lavoro_con_la_06(copia, tmp_path):
     assert "Backup ripristinato" in r.stdout
     # la copia non cambia: resta alla 0.5 e si puo' ripristinare ancora (anche con la 0.5)
     assert _impronte(copia) == prima and AR.versione_db(copia / "archivio.sqlite3") == 1
-    # l'archivio ripristinato e' gia' alla 0.6, con la copia «prima della migrazione» alla versione di partenza
-    assert AR.versione_db(dest / "archivio.sqlite3") == AR.SCHEMA_VERSIONE == 2
+    # l'archivio ripristinato e' gia' alla versione corrente (2 nella 0.6, 3 con la quadratura), con la copia «prima della
+    # migrazione» alla versione di partenza
+    assert AR.versione_db(dest / "archivio.sqlite3") == AR.SCHEMA_VERSIONE >= 2
     sv = Servizio(AR.Archivio(dest))
-    pm = [b for b in BK.elenco(sv.arch) if "prima-migrazione-1-2" in b["nome"]]
+    pm = [b for b in BK.elenco(sv.arch) if f"prima-migrazione-1-{AR.SCHEMA_VERSIONE}" in b["nome"]]
     assert len(pm) == 1 and AR.versione_db(BK.cartella_backup(sv.arch) / pm[0]["nome"] / "archivio.sqlite3") == 1
 
     # pratiche, revisioni e allegati come nella 0.5
